@@ -1112,6 +1112,44 @@ function bleed(p, n) {
     d.visible = true;
   }
 }
+/* ================= GORE ================= */
+scene.background.setHex(0x1a0508);
+scene.fog.color.setHex(0x1a0508);
+scene.fog.near = 6;
+scene.fog.far = 32;
+scene.children.filter(o => o.isHemisphereLight).forEach(l => { l.color.setHex(0xff8a80); l.intensity = 1.3; });
+
+const bloodMat = new THREE.MeshBasicMaterial({ color: 0x9b0000 });
+const drip = Array.from({ length: 90 }, () => {
+  const m = ball(scene, bloodMat, 0, 0, 0, 0.04);
+  m.visible = false;
+  m.v = V();
+  return m;
+});
+const splatGeo = new THREE.CircleGeometry(1, 10);
+const splats = Array.from({ length: 60 }, () => {
+  const m = new THREE.Mesh(splatGeo, bloodMat);
+  m.rotation.x = -Math.PI / 2;
+  m.visible = false;
+  scene.add(m);
+  return m;
+});
+const flash = new THREE.Mesh(SPHERE, new THREE.MeshBasicMaterial({ color: 0xaa0000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false }));
+flash.scale.setScalar(0.5);
+flash.renderOrder = 9;
+flash.visible = false;
+scene.add(flash);
+let nextDrip = 0, nextSplat = 0, hurt = 0;
+
+function bleed(p, n) {
+  for (let i = 0; i < n; i++) {
+    const d = drip[nextDrip++ % drip.length];
+    d.position.copy(p);
+    d.v.set(Math.random() * 4 - 2, Math.random() * 4, Math.random() * 4 - 2);
+    d.scale.setScalar(0.02 + Math.random() * 0.07);
+    d.visible = true;
+  }
+}
 function tickGore(dt) {
   for (const d of drip) {
     if (!d.visible) continue;
@@ -1130,8 +1168,6 @@ function tickGore(dt) {
   flash.material.opacity = hurt;
   flash.position.copy(headPos);
 }
-
-// hooks the gore into your game, so no other edits are needed
 const oldModes = updateModes;
 updateModes = dt => {
   const wasIt = youAreIt, oldTags = tags;
@@ -1140,4 +1176,88 @@ updateModes = dt => {
   if (youAreIt && !wasIt) { bleed(headPos, 40); hurt = 0.6; }
   tickGore(dt);
 };
-  
+
+/* ================= VR BUTTON ================= */
+const enter = $('enter');
+let session = null, needsCalibrate = false;
+enter.onclick = async () => {
+  if (session) return session.end();
+  try {
+    session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+    session.addEventListener('end', () => { session = null; intro.visible = false; enter.textContent = 'ENTER VR'; rig.position.set(0,0,0); rig.rotation.set(0,0,0); });
+    renderer.xr.setFoveation(1);
+    await renderer.xr.setSession(session);
+    enter.textContent = 'EXIT VR';
+    introTime = 3;
+    needsCalibrate = true;
+  } catch (e) { showError('Could not start VR: ' + e.message); }
+};
+
+/* ================= MAIN LOOP ================= */
+const timer = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(timer.getDelta(), 1 / 45);
+  const vr = renderer.xr.isPresenting;
+
+  // only run mirrors when you are close (saves frame rate)
+  mirrors.forEach(m => m.visible = !vr || headPos.distanceTo(m.position) < 8);
+  bananas.forEach((b, i) => b.position.y += Math.sin(timer.elapsedTime * 2 + i) * 0.0008);
+
+  if (!vr) {                                     // phone preview: slow fly-around
+    const a = timer.elapsedTime * 0.12;
+    camera.position.set(Math.sin(a) * 9, 4, Math.cos(a) * 9);
+    camera.lookAt(0, 1, -2);
+    playerHead.visible = false;
+    torso.visible = false;
+    hands.forEach(h => h.g.visible = h.arm.visible = h.shoulderCap.visible = false);
+    camera.getWorldPosition(headPos);
+  } else if (introTime > 0) {
+    introTime -= dt;
+    intro.visible = true;
+    readHead();
+    intro.position.copy(headPos);
+    intro.rotation.y = Math.atan2(-fwd.x, -fwd.z);
+    introMango.position.y = 0.15 + Math.sin(introTime * 5) * 0.04;
+  } else {
+    intro.visible = false;
+    torso.visible = true;
+    if (needsCalibrate && camera.position.y !== 0) { calibrate(); needsCalibrate = false; }
+    sticks();
+    move(dt);
+    drawPlayer(dt);
+    updateModes(dt);
+    for (const b of buttons) {
+      b.wait -= dt;
+      b.sign.lookAt(headPos.x, b.sign.position.y, headPos.z);
+      const hit = hands.find(h => h.ctrl && h.pos.distanceTo(b.cap.position) < 0.22);
+      if (hit && b.wait <= 0) { b.action(); pulse(hit, 0.8, 80); }
+      if (hit) b.wait = 0.5;                     // must take your hand off before it fires again
+      b.cap.scale.y = hit ? 0.05 : 0.09;
+    }
+  }
+  animateScenery(timer.elapsedTime, dt);
+  renderer.render(scene, camera);
+});
+
+/* ================= FINISH LOADING ================= */
+startMode('casual');
+checkOwner();
+window.gameReady = true;
+function showGame() {
+  $('loading').style.opacity = 0;
+  setTimeout(() => $('loading').remove(), 700);
+  enter.style.display = 'block';
+  if (!navigator.xr) { enter.textContent = 'Preview only (open on Quest)'; enter.disabled = true; }
+  else navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+    if (!ok) { enter.textContent = 'Preview only (open on Quest)'; enter.disabled = true; }
+  });
+}
+let loaded = 0;                                   // count up to 100% over about 3 seconds
+progress(0);
+const counter = setInterval(() => {
+  progress(++loaded);
+  if (loaded >= 100) { clearInterval(counter); showGame(); }
+}, 30);
+</script>
+</body>
+</html>
