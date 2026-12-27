@@ -8,21 +8,18 @@
 body{margin:0;overflow:hidden;background:#071b12;font-family:Arial}
 #loading{position:fixed;inset:0;background:#102b1b;color:white;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:5}
 #loading h1{font-size:38px}
-#loading p{font-size:18px}
 </style>
 </head>
 <body>
-<div id="loading">
-<h1>🐵 JUNGLE RUSH</h1>
-<p>Loading lobby...</p>
-</div>
+<div id="loading"><h1>🐵 JUNGLE RUSH</h1><p>Loading lobby...</p></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
+import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x79c9ff);
 scene.fog=new THREE.Fog(0x79c9ff,25,75);
+
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,1000);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
@@ -42,24 +39,29 @@ scene.add(player);
 camera.position.set(0,1.6,0);
 player.add(camera);
 
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:0x398b36}));
+const floor=new THREE.Mesh(
+ new THREE.PlaneGeometry(100,100),
+ new THREE.MeshStandardMaterial({color:0x398b36})
+);
 floor.rotation.x=-Math.PI/2;
 scene.add(floor);
 
 function signTexture(text,color='#ffffff'){
- const canvas=document.createElement('canvas');
- canvas.width=1024;canvas.height=256;
- const ctx=canvas.getContext('2d');
+ const c=document.createElement('canvas');
+ c.width=1024;c.height=256;
+ const ctx=c.getContext('2d');
  ctx.fillStyle='#173d23';ctx.fillRect(0,0,1024,256);
- ctx.strokeStyle='#9b6837';ctx.lineWidth=18;ctx.strokeRect(10,10,1004,236);
+ ctx.strokeStyle='#9b6837';ctx.lineWidth=18;
+ ctx.strokeRect(10,10,1004,236);
  ctx.fillStyle=color;ctx.font='bold 100px Arial';
  ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.fillText(text,512,128);
- return new THREE.CanvasTexture(canvas);
+ return new THREE.CanvasTexture(c);
 }
-function makeSign(text,pos,width,height,color){
- const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:signTexture(text,color),side:THREE.DoubleSide}));
- mesh.position.set(...pos);scene.add(mesh);return mesh;
+function makeSign(text,pos,w,h,color){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+ new THREE.MeshBasicMaterial({map:signTexture(text,color),side:THREE.DoubleSide}));
+ m.position.set(...pos);scene.add(m);return m;
 }
 const wood=new THREE.MeshStandardMaterial({color:0x75421f});
 const darkWood=new THREE.MeshStandardMaterial({color:0x422514});
@@ -67,6 +69,8 @@ function box(w,h,d,mat,x,y,z){
  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
  m.position.set(x,y,z);scene.add(m);return m;
 }
+
+// LOBBY
 box(15,.35,13,wood,0,-.2,0);
 box(15,5,.5,darkWood,0,2.3,-6.3);
 box(.5,5,13,darkWood,-7.3,2.3,0);
@@ -76,68 +80,166 @@ box(.5,.4,13,wood,-7.3,4.8,0);
 box(.5,.4,13,wood,7.3,4.8,0);
 makeSign('JUNGLE RUSH',[0,3.8,-5.95],7,1.6,'#ffffff');
 
+// TREES
 const trunkMat=new THREE.MeshStandardMaterial({color:0x65401e});
 const leafMat=new THREE.MeshStandardMaterial({color:0x14652c});
-function tree(x,z,size=1){
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*size,.35*size,2.5*size,8),trunkMat);
- trunk.position.set(x,1.25*size,z);scene.add(trunk);
+function tree(x,z,s=1){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.35*s,2.5*s,8),trunkMat);
+ trunk.position.set(x,1.25*s,z);scene.add(trunk);
  for(let i=0;i<3;i++){
-  const leaves=new THREE.Mesh(new THREE.SphereGeometry(1.1*size,8,7),leafMat);
-  leaves.position.set(x,(2.4+i*.45)*size,z);scene.add(leaves);
+  const leaves=new THREE.Mesh(new THREE.SphereGeometry(1.1*s,8,7),leafMat);
+  leaves.position.set(x,(2.4+i*.45)*s,z);scene.add(leaves);
  }
 }
 for(let i=0;i<20;i++){
  const side=i%2===0?-1:1;
  tree(side*(9+Math.random()*5),-12+Math.random()*25,.8+Math.random()*.7);
 }
+
+// PORTALS
 function portal(x,z,color,title){
- const frame=new THREE.Mesh(new THREE.TorusGeometry(1.3,.18,12,40),new THREE.MeshStandardMaterial({color}));
+ const frame=new THREE.Mesh(new THREE.TorusGeometry(1.3,.18,12,40),
+ new THREE.MeshStandardMaterial({color}));
  frame.position.set(x,1.8,z);scene.add(frame);
- const inside=new THREE.Mesh(new THREE.CircleGeometry(1.15,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+ const inside=new THREE.Mesh(new THREE.CircleGeometry(1.15,32),
+ new THREE.MeshBasicMaterial({color,transparent:true,opacity:.35,side:THREE.DoubleSide}));
  inside.position.set(x,1.8,z);scene.add(inside);
  box(3,.25,.5,wood,x,.1,z);
  makeSign(title,[x,3.6,z],3,.7,'#ffffff');
 }
 portal(-3,-3,0x25bfff,'CASUAL');
 portal(3,-3,0xffbb22,'MINIGAMES');
-
-box(2.7,3,.2,darkWood,-5,1.8,1);
-const mirror=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.6),new THREE.MeshBasicMaterial({color:0x9bdcff}));
-mirror.position.set(-5,1.8,.87);scene.add(mirror);
-makeSign('MIRROR',[-5,3.6,.8],2.5,.5);
 makeSign('WELCOME TO THE JUNGLE',[0,2.7,5.8],6,1,'#caffb4');
 
+// MIRROR PANEL
+const mirrorGroup=new THREE.Group();
+mirrorGroup.position.set(-4.82,1.8,1);
+mirrorGroup.rotation.y=Math.PI/2;
+scene.add(mirrorGroup);
+
+const mirrorFrame=new THREE.Mesh(
+ new THREE.BoxGeometry(2.8,3.2,.2),darkWood);
+mirrorGroup.add(mirrorFrame);
+
+const mirrorSurface=new THREE.Mesh(
+ new THREE.PlaneGeometry(2.5,2.9),
+ new THREE.MeshBasicMaterial({color:0x8bcfff})
+);
+mirrorSurface.position.z=.12;
+mirrorGroup.add(mirrorSurface);
+
+// LIVE AVATAR PREVIEW ON THE MIRROR
+const avatarMat=new THREE.MeshStandardMaterial({color:0x168bd6});
+const avatarDark=new THREE.MeshStandardMaterial({color:0x07558a});
+
+function avatarBall(radius,material,pos){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(radius,16,12),material);
+ m.position.set(...pos);
+ mirrorGroup.add(m);
+ return m;
+}
+const previewHead=avatarBall(.25,avatarMat,[0,.85,.16]);
+const previewBody=avatarBall(.3,avatarMat,[0,.25,.16]);
+const previewArms=[];
+for(let i=0;i<2;i++){
+ const a=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,1,10),avatarMat);
+ mirrorGroup.add(a);
+ previewArms.push(a);
+}
+makeSign('MIRROR',[-4.85,3.6,1],2.5,.5,'#ffffff').rotation.y=Math.PI/2;
+
+// CONTROLLERS
 const controllers=[];
 const arms=[];
-for(let i=0;i<2;i++){
- const controller=renderer.xr.getControllerGrip(i);
- player.add(controller);controllers.push(controller);
- const arm=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,1,10),new THREE.MeshStandardMaterial({color:0x168bd6}));
- scene.add(arm);arms.push(arm);
- const hand=new THREE.Mesh(new THREE.SphereGeometry(.17,12,12),new THREE.MeshStandardMaterial({color:0x168bd6}));
- controller.add(hand);
-}
-
 const previous=[null,null];
 const movement=new THREE.Vector3();
 const push=new THREE.Vector3();
 
-function updateArms(){
+const armMat=new THREE.MeshStandardMaterial({color:0x168bd6});
+const up=new THREE.Vector3(0,1,0);
+
+for(let i=0;i<2;i++){
+ const controller=renderer.xr.getController(i);
+ player.add(controller);
+ controllers.push(controller);
+
+ const grip=renderer.xr.getControllerGrip(i);
+ player.add(grip);
+
+ const hand=new THREE.Mesh(
+  new THREE.SphereGeometry(.17,16,16),armMat
+ );
+ controller.add(hand);
+
+ // Arms are now children of the player
+ const arm=new THREE.Mesh(
+  new THREE.CylinderGeometry(.105,.14,1,12),armMat
+ );
+ player.add(arm);
+ arms.push(arm);
+}
+
+// UPDATE ARMS AND MIRROR
+const tempHand=new THREE.Vector3();
+const shoulder=new THREE.Vector3();
+const handLocal=new THREE.Vector3();
+const direction=new THREE.Vector3();
+const headWorld=new THREE.Vector3();
+const right=new THREE.Vector3();
+const forward=new THREE.Vector3();
+
+function updateGame(){
+ camera.getWorldPosition(headWorld);
+ camera.getWorldDirection(forward);
+ forward.y=0;
+ forward.normalize();
+ right.crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+
+ // Mirror avatar head follows headset height and side movement
+ const headLocal=player.worldToLocal(headWorld.clone());
+ previewHead.position.set(
+  -headLocal.x*.65,
+  .85+(headLocal.y-1.6)*.65,
+  .17
+ );
+
  for(let i=0;i<2;i++){
-  const handWorld=new THREE.Vector3();
-  controllers[i].getWorldPosition(handWorld);
-  const handLocal=player.worldToLocal(handWorld.clone());
-  const shoulderLocal=new THREE.Vector3(i===0?-.22:.22,1.25,-.15);
-  const shoulderWorld=player.localToWorld(shoulderLocal.clone());
-  const direction=new THREE.Vector3().subVectors(handWorld,shoulderWorld);
+  controllers[i].getWorldPosition(tempHand);
+  handLocal.copy(player.worldToLocal(tempHand.clone()));
+
+  // Shoulder follows headset direction
+  const side=i===0?-1:1;
+  shoulder.copy(headWorld)
+   .addScaledVector(right,side*.24)
+   .addScaledVector(forward,.05);
+  shoulder.y=headWorld.y-.35;
+
+  const shoulderLocal=player.worldToLocal(shoulder.clone());
+
+  // Arm stays attached to player and follows body turning
+  direction.subVectors(handLocal,shoulderLocal);
   const length=direction.length();
-  arms[i].position.copy(shoulderWorld).add(handWorld).multiplyScalar(.5);
-  arms[i].scale.set(1,length,1);
-  arms[i].quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
 
-  // Raised floor contact detection
+  arms[i].position.copy(shoulderLocal).add(handLocal).multiplyScalar(.5);
+  arms[i].scale.set(1,Math.max(length,.01),1);
+  arms[i].quaternion.setFromUnitVectors(up,direction.clone().normalize());
+
+  // Live mirror hand preview
+  const mirrorHandX=-handLocal.x*.65;
+  const mirrorHandY=.25+(handLocal.y-1.2)*.65;
+  const mirrorShoulderX=-shoulderLocal.x*.65;
+  const mirrorShoulderY=.25+(shoulderLocal.y-1.2)*.65;
+
+  const a=previewArms[i];
+  const dx=mirrorHandX-mirrorShoulderX;
+  const dy=mirrorHandY-mirrorShoulderY;
+  a.position.set((mirrorHandX+mirrorShoulderX)/2,
+                (mirrorHandY+mirrorShoulderY)/2,.18);
+  a.scale.set(1,Math.max(.01,Math.sqrt(dx*dx+dy*dy)),1);
+  a.rotation.z=-Math.atan2(dx,dy);
+
+  // Floor push movement
   const touching=handLocal.y<.65;
-
   if(touching && previous[i]!==null){
    push.subVectors(previous[i],handLocal);
    push.y=0;
@@ -146,20 +248,25 @@ function updateArms(){
   }
   previous[i]=touching?handLocal.clone():null;
  }
+
  player.position.addScaledVector(movement,1.2);
  movement.multiplyScalar(.88);
 }
 
 renderer.setAnimationLoop(()=>{
- if(renderer.xr.isPresenting)updateArms();
+ if(renderer.xr.isPresenting)updateGame();
  renderer.render(scene,camera);
 });
+
 addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
-setTimeout(()=>{document.getElementById('loading').style.display='none';},1500);
+
+setTimeout(()=>{
+ document.getElementById('loading').style.display='none';
+},1500);
 </script>
 </body>
 </html>
