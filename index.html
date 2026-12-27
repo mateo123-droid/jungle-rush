@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V2</title>
+<title>Jungle Rush V3</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -36,7 +36,7 @@
     <path d="M72 130q28 30 56 0z" fill="#6b2318"/>
     <path d="M55 165q45 26 90 0l-45 32z" fill="#ff7a1a"/>
   </svg>
-  <h1>JUNGLE RUSH V2</h1>
+  <h1>JUNGLE RUSH V3</h1>
   <div id="bar"><div id="fill"></div></div>
   <div id="msg">Mango is waking up the jungle...</div>
 </div>
@@ -86,14 +86,14 @@ renderer.xr.setReferenceSpaceType('local-floor');
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xf59a5b);
-scene.fog = new THREE.Fog(0xf59a5b, 20, 58);
+scene.background = new THREE.Color(0x6fa6a0);
+scene.fog = new THREE.Fog(0x6fa6a0, 14, 48);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 100);
 const rig = new THREE.Group();      // the player's world position
 rig.add(camera);
 scene.add(rig);
-scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a4a2a, 2.0));
-const sun = new THREE.DirectionalLight(0xffa25a, 1.8);
+scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x35502a, 2.1));
+const sun = new THREE.DirectionalLight(0xffdfae, 1.5);
 sun.position.set(5, 12, 3);
 scene.add(sun);
 
@@ -227,7 +227,9 @@ addBox(0, -1, -5, 34, 2, 42, 0x4f8f34);                 // floor
 // lobby walls (leafy hedge)
 addBox(-15, 2.5, 0, 1, 5, 31, 0x236b2c);
 addBox( 15, 2.5, 0, 1, 5, 31, 0x236b2c);
-addBox(  0, 2.5, 15, 31, 5, 1, 0x236b2c);
+addBox(-8.75, 2.5, 15, 13.5, 5, 1, 0x236b2c);
+addBox( 8.75, 2.5, 15, 13.5, 5, 1, 0x236b2c);
+addBox( 0, 4, 15, 4, 2, 1, 0x236b2c);
 addBox(-8.75, 2.5, -15, 13.5, 5, 1, 0x236b2c);          // doorway gap in the middle
 addBox( 8.75, 2.5, -15, 13.5, 5, 1, 0x236b2c);
 
@@ -269,7 +271,7 @@ for (let i = 0; i < 400; i++) {
 }
 scene.add(tufts);
 
-/* ================= V2 SCENERY ================= */
+/* ================= SCENERY ================= */
 const glow = c => new THREE.MeshBasicMaterial({ color: c, fog: false });
 ball(scene, glow(0xffe08a), -18, 14, -40, 4);                     // setting sun
 
@@ -306,6 +308,30 @@ function animateScenery(t, dt) {
   flies.forEach((f, i) => { f.position.y += Math.sin(t * 1.5 + i) * dt * 0.2; f.position.x += Math.cos(t * 0.7 + i) * dt * 0.3; });
 }
 progress(50);
+
+/* ================= TREEHOUSE LOBBY ================= */
+// a ring of climbable logs with three doorways
+for (let i = 0; i < 56; i++) {
+  const a = i / 56 * Math.PI * 2;
+  const x = Math.sin(a) * 5.5, z = Math.cos(a) * 5.5;
+  const door = (Math.abs(x) < 1.7) || (x < 0 && Math.abs(z) < 1.7);
+  if (!door) addTrunk(x, z, 0.33, 4.6 + (i % 3) * 0.15);
+}
+addBox(0, 5.4, 0, 11, 0.3, 11);                                   // invisible ceiling
+mesh(scene, new THREE.CylinderGeometry(6.4, 6.4, 0.3, 32), 0x6b4320, 0, 5.4, 0);
+mesh(scene, new THREE.ConeGeometry(7, 2.6, 32), 0x2f7a35, 0, 6.8, 0);
+mesh(scene, new THREE.CircleGeometry(5.5, 40), 0x9a6a3a, 0, 0.012, 0).rotation.x = -Math.PI / 2;
+for (let r = 1; r < 5.5; r += 0.9)                                // wood rings on the floor
+  mesh(scene, new THREE.RingGeometry(r, r + 0.06, 48), 0x6b4320, 0, 0.016, 0).rotation.x = -Math.PI / 2;
+for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) {      // hanging lanterns
+  mesh(scene, new THREE.CylinderGeometry(0.015, 0.015, 1.4, 6), 0x3a2a18, x, 4.5, z);
+  ball(scene, glow(0xffd27a), x, 3.7, z, 0.18, 0.24, 0.18);
+}
+// giant forest trees around the edges
+for (const [x, z] of [[-12,-11],[12,-11],[-12,-4],[12,4],[-6,12],[6,12],[13,-6]]) {
+  addTrunk(x, z, 0.9, 9);
+  ball(scene, 0x25662c, x, 9.5, z, 2.8, 1.8, 2.8);
+}
 
 /* ================= MONKEYS ================= */
 function makeMonkeyHead(furMat) {
@@ -348,7 +374,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V2', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V3', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -444,6 +470,59 @@ addButton(-3, 0.7, -21, 'CASUAL', 0x5fd03f, () => startMode('casual'));
 addButton( 0, 0.7, -21, 'TAG',    0xff4030, () => startMode('tag'));
 addButton( 3, 0.7, -21, 'BANANAS',0xffd23f, () => startMode('banana'));
 progress(65);
+
+/* ================= MOD ROOM (owner only) ================= */
+// Only the SHA-256 "fingerprint" of your key is stored here, never the key itself.
+const OWNER_HASH = '167b7cb684af6533c01df3562aad45b7e52792a27effc074016e65b98e57aef1';
+const mod = { owner: false, fly: false, speed: false, lowGravity: false };
+addBox(0, -1, 19.5, 11, 2, 7, 0x3a2b55);                          // floor
+addBox(-5.25, 2.5, 19.25, 0.5, 5, 7.5, 0x4b3470);
+addBox( 5.25, 2.5, 19.25, 0.5, 5, 7.5, 0x4b3470);
+addBox( 0, 2.5, 23.25, 11, 5, 0.5, 0x4b3470);
+addBox( 0, 5.25, 19.25, 11, 0.5, 8.5, 0x2a1d40);                  // roof stops climbing in
+
+addBox(0, 1.5, 15, 4, 3, 0.5, 0x2a1d40);                          // the locked door
+const doorCollider = colliders[colliders.length - 1];
+const doorMesh = scene.children[scene.children.length - 1];
+const doorSign = makeSign(2.4, 0.7, ['MOD ROOM', 'LOCKED'], '#2a1d40');
+doorSign.position.set(0, 2, 14.7);
+doorSign.rotation.y = Math.PI;
+scene.add(doorSign);
+const modBoard = makeSign(4, 1.2, ['MOD POWERS', 'Slap a button'], '#2a1d40');
+modBoard.position.set(0, 2.6, 22.95);
+modBoard.rotation.y = Math.PI;
+scene.add(modBoard);
+
+function showPowers() {
+  const on = v => v ? 'ON' : 'off';
+  modBoard.setText(['MOD POWERS', 'Fly ' + on(mod.fly) + '  Speed ' + on(mod.speed) + '  Moon ' + on(mod.lowGravity)]);
+}
+function power(name) {
+  if (!mod.owner) return;
+  if (name) mod[name] = !mod[name];
+  else mod.fly = mod.speed = mod.lowGravity = false;
+  showPowers();
+}
+addButton( 3, 0.7, 21.5, 'FLY',   0x55c8ff, () => power('fly'));
+addButton( 1, 0.7, 21.5, 'SPEED', 0xff4030, () => power('speed'));
+addButton(-1, 0.7, 21.5, 'MOON',  0xd9d4cc, () => power('lowGravity'));
+addButton(-3, 0.7, 21.5, 'RESET', 0x5fd03f, () => power(null));
+
+async function checkOwner() {
+  let key = new URLSearchParams(location.search).get('key');
+  try { key = key || localStorage.getItem('jungleRushKey'); } catch (e) {}
+  if (!key) return;
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key.trim()));
+  const hex = [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+  if (hex !== OWNER_HASH) return;
+  mod.owner = true;
+  try { localStorage.setItem('jungleRushKey', key.trim()); } catch (e) {}
+  colliders.splice(colliders.indexOf(doorCollider), 1);
+  scene.remove(doorMesh);
+  doorSign.setText(['MOD ROOM', 'Welcome, boss']);
+  doorSign.position.y = 3.4;
+  doorSign.position.z = 14.3;
+}
 
 /* ================= MIRRORS ================= */
 const mirrors = [];
@@ -704,7 +783,13 @@ function calibrate() {
 function move(dt) {
   readHead();
   before.copy(rig.position);
-  velocity.y -= GRAVITY * dt;
+  if (mod.fly) {                                  // left stick flies where you look
+    const axes = hands[0].pad ? hands[0].pad.axes : [];
+    camera.getWorldDirection(desired);
+    velocity.copy(desired).multiplyScalar(-(axes[3] || 0) * 5).addScaledVector(right, (axes[2] || 0) * 5);
+  } else {
+    velocity.y -= GRAVITY * (mod.lowGravity ? 0.35 : 1) * dt;
+  }
   rig.position.addScaledVector(velocity, dt);
   readHead();
 
@@ -773,8 +858,8 @@ function move(dt) {
     velocity.set(0, 0, 0);
     history.forEach(v => velocity.add(v));
     velocity.divideScalar(history.length);
-    if (velocity.length() > 1.2) velocity.multiplyScalar(JUMP_BOOST);
-    velocity.clampLength(0, MAX_SPEED);
+    if (velocity.length() > 1.2) velocity.multiplyScalar(JUMP_BOOST * (mod.speed ? 1.5 : 1));
+    velocity.clampLength(0, MAX_SPEED * (mod.speed ? 1.8 : 1));
     history = [];
   }
   wasPlanted = planted > 0;
@@ -852,7 +937,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V2', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V3', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.35, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -938,6 +1023,7 @@ renderer.setAnimationLoop(() => {
 
 /* ================= FINISH LOADING ================= */
 startMode('casual');
+checkOwner();
 window.gameReady = true;
 progress(100);
 setTimeout(() => {
