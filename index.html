@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V4</title>
+<title>Jungle Rush V5</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -26,7 +26,7 @@
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V4</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V5</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -397,7 +397,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V4', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V5', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -489,9 +489,10 @@ function addButton(x, y, z, label, color, action) {
 addButton(-12, 0.7, -1.4, 'FUR',  0xff8a1f, () => { look.fur++;  applyLook(); });
 addButton(-12, 0.7,  0.0, 'HAT',  0x5fd03f, () => { look.hat++;  applyLook(); });
 addButton(-12, 0.7,  1.4, 'FACE', 0xff6fae, () => { look.face++; applyLook(); });
-addButton(-3, 0.7, -21, 'CASUAL', 0x5fd03f, () => startMode('casual'));
-addButton( 0, 0.7, -21, 'TAG',    0xff4030, () => startMode('tag'));
-addButton( 3, 0.7, -21, 'BANANAS',0xffd23f, () => startMode('banana'));
+addButton(-4.5, 0.7, -21, 'CASUAL', 0x5fd03f, () => startMode('casual'));
+addButton(-1.5, 0.7, -21, 'TAG',    0xff4030, () => startMode('tag'));
+addButton( 1.5, 0.7, -21, 'BANANAS',0xffd23f, () => startMode('banana'));
+addButton( 4.5, 0.7, -21, 'MONSTER',0x6a1b9a, () => startMode('monster'));
 progress(65);
 
 /* ================= MOD ROOM (owner only) ================= */
@@ -703,6 +704,7 @@ function touchedByPlayer(point, radius) {
 }
 
 function updateModes(dt) {
+  if (mode === 'monster') { updateMonster(dt); return; }
   if (mode === 'banana') {
     if (got < bananas.length) clock += dt;
     for (const b of bananas) {
@@ -786,8 +788,14 @@ function findTarget(h) {
   h.target.multiplyScalar(1 + ARM_STRETCH * x).add(h.shoulder);
 }
 
+let inFacility = false;
+const FX = 60;                     // the facility sits far to the side of the jungle
 function respawn() {
-  rig.position.set(0, -heightOffset, 0);
+  const tx = inFacility ? FX : 0, tz = inFacility ? 6 : 0;
+  rig.position.set(tx, -heightOffset, tz);
+  readHead();
+  rig.position.x += tx - headPos.x;
+  rig.position.z += tz - headPos.z;
   velocity.set(0, 0, 0);
   history = [];
   wasPlanted = false;
@@ -922,7 +930,7 @@ function drawPlayer(dt) {
 
     // fingers: trigger, A/X, B/Y
     const b = h.pad ? h.pad.buttons : [];
-    const press = [b[0]?.value || 0, b[4]?.pressed ? 1 : 0, b[5]?.pressed ? 1 : 0];
+    const press = b[1]?.pressed ? [1, 1, 1] : [b[0]?.value || 0, b[4]?.pressed ? 1 : 0, b[5]?.pressed ? 1 : 0];
     h.fingers.forEach((f, i) => {
       f.curl += (press[i] - f.curl) * Math.min(1, dt * 18);
       f.j1.rotation.y = h.side * (0.1 + f.curl * 1.2);
@@ -960,7 +968,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V4', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V5', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -990,135 +998,7 @@ intro.visible = false;
 scene.add(intro);
 let introTime = 0;
 
-/* ================= VR BUTTON ================= */
-const enter = $('enter');
-let session = null, needsCalibrate = false;
-enter.onclick = async () => {
-  if (session) return session.end();
-  try {
-    session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
-    session.addEventListener('end', () => { session = null; intro.visible = false; enter.textContent = 'ENTER VR'; rig.position.set(0,0,0); rig.rotation.set(0,0,0); });
-    renderer.xr.setFoveation(1);
-    await renderer.xr.setSession(session);
-    enter.textContent = 'EXIT VR';
-    introTime = 3;
-    needsCalibrate = true;
-  } catch (e) { showError('Could not start VR: ' + e.message); }
-};
-
-/* ================= MAIN LOOP ================= */
-const timer = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(timer.getDelta(), 1 / 45);
-  const vr = renderer.xr.isPresenting;
-
-  // only run mirrors when you are close (saves frame rate)
-  mirrors.forEach(m => m.visible = !vr || headPos.distanceTo(m.position) < 8);
-  bananas.forEach((b, i) => b.position.y += Math.sin(timer.elapsedTime * 2 + i) * 0.0008);
-
-  if (!vr) {                                     // phone preview: slow fly-around
-    const a = timer.elapsedTime * 0.12;
-    camera.position.set(Math.sin(a) * 9, 4, Math.cos(a) * 9);
-    camera.lookAt(0, 1, -2);
-    playerHead.visible = false;
-    torso.visible = false;
-    hands.forEach(h => h.g.visible = h.arm.visible = h.shoulderCap.visible = false);
-    camera.getWorldPosition(headPos);
-  } else if (introTime > 0) {
-    introTime -= dt;
-    intro.visible = true;
-    readHead();
-    intro.position.copy(headPos);
-    intro.rotation.y = Math.atan2(-fwd.x, -fwd.z);
-    introMango.position.y = 0.15 + Math.sin(introTime * 5) * 0.04;
-  } else {
-    intro.visible = false;
-    torso.visible = true;
-    if (needsCalibrate && camera.position.y !== 0) { calibrate(); needsCalibrate = false; }
-    sticks();
-    move(dt);
-    drawPlayer(dt);
-    updateModes(dt);
-    for (const b of buttons) {
-      b.wait -= dt;
-      b.sign.lookAt(headPos.x, b.sign.position.y, headPos.z);
-      const hit = hands.find(h => h.ctrl && h.pos.distanceTo(b.cap.position) < 0.22);
-      if (hit && b.wait <= 0) { b.action(); pulse(hit, 0.8, 80); }
-      if (hit) b.wait = 0.5;                     // must take your hand off before it fires again
-      b.cap.scale.y = hit ? 0.05 : 0.09;
-    }
-  }
-  animateScenery(timer.elapsedTime, dt);
-  renderer.render(scene, camera);
-});
-
-/* ================= FINISH LOADING ================= */
-startMode('casual');
-checkOwner();
-window.gameReady = true;
-function showGame() {
-  $('loading').style.opacity = 0;
-  setTimeout(() => $('loading').remove(), 700);
-  enter.style.display = 'block';
-  if (!navigator.xr) { enter.textContent = 'Preview only (open on Quest)'; enter.disabled = true; }
-  else navigator.xr.isSessionSupported('immersive-vr').then(ok => {
-    if (!ok) { enter.textContent = 'Preview only (open on Quest)'; enter.disabled = true; }
-  });
-}
-let loaded = 0;                                   // count up to 100% over about 3 seconds
-progress(0);
-const counter = setInterval(() => {
-  progress(++loaded);
-  if (loaded >= 100) { clearInterval(counter); showGame(); }
-}, 30);
-</script>
-</body>
-</html>
 /* ================= GORE ================= */
-scene.background.setHex(0x1a0508);
-scene.fog.color.setHex(0x1a0508);
-scene.fog.near = 6;
-scene.fog.far = 32;
-scene.children.filter(o => o.isHemisphereLight).forEach(l => { l.color.setHex(0xff8a80); l.intensity = 1.3; });
-
-const bloodMat = new THREE.MeshBasicMaterial({ color: 0x9b0000 });
-const drip = Array.from({ length: 90 }, () => {
-  const m = ball(scene, bloodMat, 0, 0, 0, 0.04);
-  m.visible = false;
-  m.v = V();
-  return m;
-});
-const splatGeo = new THREE.CircleGeometry(1, 10);
-const splats = Array.from({ length: 60 }, () => {
-  const m = new THREE.Mesh(splatGeo, bloodMat);
-  m.rotation.x = -Math.PI / 2;
-  m.visible = false;
-  scene.add(m);
-  return m;
-});
-const flash = new THREE.Mesh(SPHERE, new THREE.MeshBasicMaterial({ color: 0xaa0000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false }));
-flash.scale.setScalar(0.5);
-flash.renderOrder = 9;
-flash.visible = false;
-scene.add(flash);
-let nextDrip = 0, nextSplat = 0, hurt = 0;
-
-function bleed(p, n) {
-  for (let i = 0; i < n; i++) {
-    const d = drip[nextDrip++ % drip.length];
-    d.position.copy(p);
-    d.v.set(Math.random() * 4 - 2, Math.random() * 4, Math.random() * 4 - 2);
-    d.scale.setScalar(0.02 + Math.random() * 0.07);
-    d.visible = true;
-  }
-}
-/* ================= GORE ================= */
-scene.background.setHex(0x1a0508);
-scene.fog.color.setHex(0x1a0508);
-scene.fog.near = 6;
-scene.fog.far = 32;
-scene.children.filter(o => o.isHemisphereLight).forEach(l => { l.color.setHex(0xff8a80); l.intensity = 1.3; });
-
 const bloodMat = new THREE.MeshBasicMaterial({ color: 0x9b0000 });
 const drip = Array.from({ length: 90 }, () => {
   const m = ball(scene, bloodMat, 0, 0, 0, 0.04);
@@ -1169,13 +1049,310 @@ function tickGore(dt) {
   flash.position.copy(headPos);
 }
 const oldModes = updateModes;
-updateModes = dt => {
-  const wasIt = youAreIt, oldTags = tags;
-  oldModes(dt);
-  if (tags > oldTags) bleed(itBot.position.clone().setY(0.6), 60);
-  if (youAreIt && !wasIt) { bleed(headPos, 40); hurt = 0.6; }
-  tickGore(dt);
+updateModes = dt => { oldModes(dt); tickGore(dt); };
+
+/* ================= MONSTER MODE ================= */
+const monsterSkin = new THREE.MeshLambertMaterial({ color: 0x2b1838 });
+function makeBeast() {
+  const g = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group();
+  torso.position.set(0, 1.15, 0);
+  head.position.set(0, 2.15, 0);
+  ball(torso, monsterSkin, 0, 0, 0, 0.6, 0.8, 0.5);
+  ball(head, monsterSkin, 0, 0, -0.05, 0.45);
+  for (const s of [-1, 1]) {
+    ball(head, glow(0xff2a1a), s * 0.17, 0.09, -0.45, 0.085);                 // eyes
+    mesh(head, new THREE.ConeGeometry(0.1, 0.5, 8), 0xd9d4cc, s * 0.28, 0.5, 0).rotation.z = -s * 0.5;
+    ball(g, monsterSkin, s * 0.25, 0.3, 0, 0.2, 0.4, 0.22);                    // legs
+  }
+  for (let i = -2; i <= 2; i++) mesh(head, new THREE.ConeGeometry(0.035, 0.13, 6), 0xffffff, i * 0.09, -0.19, -0.43).rotation.x = Math.PI;
+  const claws = [-1, 1].map(s => {
+    const arm = new THREE.Group();
+    arm.position.set(s * 0.65, 1.55, 0);
+    ball(arm, monsterSkin, 0, -0.45, 0, 0.16, 0.55, 0.16);
+    ball(arm, monsterSkin, 0, -1, 0, 0.22);
+    g.add(arm);
+    return arm;
+  });
+  g.add(torso, head);
+  g.visible = false;
+  scene.add(g);
+  return { g, torso, head, claws };
+}
+const hunter = makeBeast();
+const monster = hunter.g, claws = hunter.claws;
+
+const hemi = scene.children.find(o => o.isHemisphereLight);
+let survived = 0, bestRun = 0, grace = 0, caughtShow = 0, sidestep = 0, sideDir = 1;
+const _md = V(), _mp = V();
+
+function setMood(dark) {
+  const sky = dark ? 0x1a0508 : 0x6fa6a0;
+  scene.background.setHex(sky);
+  scene.fog.color.setHex(sky);
+  scene.fog.near = dark ? 6 : 14;
+  scene.fog.far = dark ? 32 : 48;
+  hemi.color.setHex(dark ? 0xff8a80 : 0xe8f4ff);
+  hemi.intensity = dark ? 1.3 : 2.1;
+}
+function resetMonster() {
+  monster.position.set(12, 0, 1);
+  survived = 0; grace = 3; sidestep = 0;
+}
+const oldStart = startMode;
+startMode = m => {
+  oldStart(m);
+  if (inFacility) { inFacility = false; respawn(); }
+  beasts.forEach(b => b.g.visible = false);
+  resetParts();
+  setMood(m === 'monster');
+  monster.visible = m === 'monster';
+  resetMonster();
+  caughtShow = 0; hurt = 0;
+  drip.forEach(d => d.visible = false);
+  splats.forEach(d => d.visible = false);
 };
+
+function updateMonster(dt) {
+  if (inFacility) { updateFacility(dt); return; }
+  clock += dt;
+  caughtShow -= dt;
+  // safe: treehouse, gamemode room and mod room
+  const safe = Math.hypot(headPos.x, headPos.z) < 6 || Math.abs(headPos.z) > 14.8;
+  grace = safe ? Math.max(grace, 2) : grace - dt;     // head start when you leave
+  const chasing = !safe && grace <= 0;
+  if (safe) survived = 0;
+  else { survived += dt; bestRun = Math.max(bestRun, survived); }
+
+  if (chasing) _md.set(headPos.x - monster.position.x, 0, headPos.z - monster.position.z);
+  else _md.set(Math.cos(clock * 0.15) * 10 - monster.position.x, 0, Math.sin(clock * 0.15) * 10 - monster.position.z);
+  if (_md.length() > 0.3) {
+    _md.normalize();
+    if (sidestep > 0) { sidestep -= dt; _md.set(-_md.z * sideDir, 0, _md.x * sideDir); }
+    const speed = chasing ? Math.min(4.5, 2.6 + survived * 0.03) : 1.2;
+    const bx = monster.position.x, bz = monster.position.z;
+    _mp.set(bx + _md.x * speed * dt, 0.8, bz + _md.z * speed * dt);
+    resolveSphere(_mp, 0.6);
+    const r = Math.hypot(_mp.x, _mp.z) || 1;
+    if (r < 6.6) { _mp.x *= 6.6 / r; _mp.z *= 6.6 / r; }    // never enters the treehouse
+    monster.position.x = _mp.x;
+    monster.position.z = THREE.MathUtils.clamp(_mp.z, -14, 14);
+    if (sidestep <= 0 && Math.hypot(monster.position.x - bx, monster.position.z - bz) < speed * dt * 0.4) {
+      sidestep = 0.6; sideDir = Math.random() < 0.5 ? -1 : 1;
+    }
+    monster.rotation.y = Math.atan2(-_md.x, -_md.z);
+  }
+  monster.position.y = Math.abs(Math.sin(clock * (chasing ? 8 : 3))) * 0.12;
+  claws.forEach((a, i) => a.rotation.x = chasing ? 1.2 + Math.sin(clock * 9 + i * 3) * 0.6 : Math.sin(clock * 2 + i * 3) * 0.3);
+
+  const near = Math.hypot(headPos.x - monster.position.x, headPos.z - monster.position.z);
+  if (chasing && near < 1.05 && headPos.y < 3.2) {      // caught
+    enterFacility();
+    return;
+  }
+
+  const state = caughtShow > 0 ? 'CAUGHT!' : safe ? 'SAFE' : 'RUN!';
+  const rows = ['MONSTER', state, 'Time: ' + Math.floor(survived) + 's   Best: ' + Math.floor(bestRun) + 's'];
+  board.setText(rows);
+  lobbyBoard.setText(rows);
+  watch.setText([safe ? 'SAFE' : 'RUN ' + Math.floor(survived)]);
+}
+
+/* ================= FACILITY FIGHT ================= */
+addBox(FX, -1, 0, 16, 2, 16, 0x555b63);                     // floor
+addBox(FX - 8.25, 2.5, 0, 0.5, 5, 17, 0x8a9099);
+addBox(FX + 8.25, 2.5, 0, 0.5, 5, 17, 0x8a9099);
+addBox(FX, 2.5, -8.25, 17, 5, 0.5, 0x8a9099);
+addBox(FX, 2.5,  8.25, 17, 5, 0.5, 0x8a9099);
+addBox(FX, 5.25, 0, 17, 0.5, 17, 0x2b2f36);                 // ceiling
+for (const x of [-4, 4]) for (const z of [-4, 4]) ball(scene, glow(0xdff6ff), FX + x, 4.9, z, 0.6, 0.06, 0.15);
+const facilitySign = makeSign(4, 1.4, ['FACILITY'], '#20252c');
+facilitySign.position.set(FX, 3.2, -7.95);
+scene.add(facilitySign);
+
+const beasts = [0, 1, 2].map(() => {
+  const b = makeBeast();
+  b.g.scale.setScalar(0.7);                                 // small enough for a monkey to reach
+  const part = (obj, r, offset) => ({ obj, r, offset, parent: obj.parent, home: obj.position.clone(), off: false, v: V() });
+  b.parts = [
+    part(b.claws[0], 0.35, V(0, -0.7, 0)),
+    part(b.claws[1], 0.35, V(0, -0.7, 0)),
+    part(b.head, 0.4, V()),
+    part(b.torso, 0.5, V())                                  // torso is last
+  ];
+  b.parts.forEach(p => p.beast = b);
+  b.v = V(); b.grab = V();
+  return b;
+});
+const handLast = [V(), V()], _rel = V(), _hit = V();
+let winTimer = 0, wins = 0;
+
+function resetParts() {
+  hands.forEach(h => h.held = h.grabbed = null);
+  for (const b of beasts) for (const p of b.parts) {
+    p.parent.add(p.obj);
+    p.obj.position.copy(p.home);
+    p.obj.rotation.set(0, 0, 0);
+    p.obj.scale.setScalar(1);
+    p.off = false;
+  }
+}
+function clearBlood() {
+  drip.forEach(d => d.visible = false);
+  splats.forEach(d => d.visible = false);
+}
+function enterFacility() {
+  inFacility = true;
+  resetParts();
+  clearBlood();
+  monster.visible = false;
+  beasts.forEach((b, i) => { b.g.position.set(FX - 4 + i * 4, 0, -5); b.v.set(0, 0, 0); b.g.rotation.set(0, 0, 0); b.g.visible = true; });
+  grace = 3; winTimer = 0; hurt = 0.6;
+  respawn();
+  hands.forEach((h, i) => { handLast[i].subVectors(h.pos, headPos); pulse(h, 1, 500); });
+}
+function leaveFacility(caught) {
+  inFacility = false;
+  beasts.forEach(b => b.g.visible = false);
+  resetParts();
+  clearBlood();
+  monster.visible = true;
+  resetMonster();
+  caughtShow = caught ? 4 : 0;
+  respawn();
+}
+
+function updateFacility(dt) {
+  grace -= dt;
+
+  // GRIP picks up a whole monster. TRIGGER (either hand) pulls off the part that hand is on.
+  const nearestPart = (point, filter) => {
+    let best = null, bestD = Infinity;
+    for (const b of beasts) {
+      b.g.updateMatrixWorld(true);
+      for (const p of b.parts) {
+        if (!filter(p)) continue;
+        p.obj.updateMatrixWorld(true);
+        const d = p.obj.localToWorld(_hit.copy(p.offset)).distanceTo(point);
+        if (d < p.r + 0.15 && d < bestD) { best = p; bestD = d; }
+      }
+    }
+    return best;
+  };
+  const holderOf = b => hands.find(h => h.grabbed === b);
+
+  hands.forEach((h, i) => {
+    _rel.subVectors(h.pos, headPos);
+    const gripping = !!(h.ctrl && h.pad?.buttons[1]?.pressed);
+    const trigger = !!(h.pad?.buttons[0]?.value > 0.7);
+    const pulled = trigger && !h.trig;                       // fires once per squeeze
+    h.trig = trigger;
+
+    if (!gripping) {                                         // let go: drop or throw
+      const thing = h.held || h.grabbed;
+      if (thing) thing.v.subVectors(_rel, handLast[i]).divideScalar(dt).clampLength(0, 6);
+      h.held = h.grabbed = null;
+    } else if (!h.gripped) {                                 // just squeezed
+      const p = nearestPart(h.pos, p => p.off || !p.beast.parts[3].off);
+      if (p?.off) {                                          // a loose part
+        hands.forEach(o => { if (o.held === p) o.held = null; });
+        h.held = p;
+      } else if (p && !holderOf(p.beast)) {                  // the whole monster
+        h.grabbed = p.beast;
+        h.grabbed.grab.subVectors(h.grabbed.g.position, h.pos);
+      }
+      if (h.held || h.grabbed) pulse(h, 0.5, 60);
+    }
+    h.gripped = gripping;
+    handLast[i].copy(_rel);
+
+    if (h.grabbed) {                                         // carry the monster
+      const g = h.grabbed.g;
+      g.position.addVectors(h.pos, h.grabbed.grab);
+      g.position.x = THREE.MathUtils.clamp(g.position.x, FX - 7.3, FX + 7.3);
+      g.position.z = THREE.MathUtils.clamp(g.position.z, -7.3, 7.3);
+      g.position.y = THREE.MathUtils.clamp(g.position.y, 0, 3);
+      g.rotation.z = Math.sin(clock * 18) * 0.08;            // it wriggles
+    }
+
+    if (pulled) {
+      const p = nearestPart(h.pos, p => !p.off && !!holderOf(p.beast));
+      if (p) {
+        const torsoLocked = p === p.beast.parts[3] && !p.beast.parts.slice(0, 3).every(q => q.off);
+        if (torsoLocked) pulse(h, 0.2, 40);                  // arms and head have to go first
+        else {
+          p.off = true;
+          p.v.set(0, 1.5, 0);
+          scene.attach(p.obj);
+          if (gripping && !h.grabbed) h.held = p;
+          if (p === p.beast.parts[3]) hands.forEach(o => { if (o.grabbed === p.beast) o.grabbed = null; });
+          bleed(h.pos, 30);
+          pulse(h, 1, 150);
+        }
+      }
+    }
+
+    if (h.held) {                                            // carry a loose part
+      const p = h.held;
+      _hit.copy(p.offset).multiplyScalar(p.obj.scale.x).applyQuaternion(p.obj.quaternion);
+      p.obj.position.copy(h.pos).sub(_hit);
+    }
+  });
+
+  for (const b of beasts) {                                  // dropped monsters fall back down
+    if (holderOf(b)) continue;
+    b.g.rotation.z = 0;
+    if (b.g.position.y <= 0) { b.g.position.y = 0; b.v.set(0, 0, 0); continue; }
+    b.v.y -= 9.8 * dt;
+    b.g.position.addScaledVector(b.v, dt);
+    b.g.position.x = THREE.MathUtils.clamp(b.g.position.x, FX - 7.3, FX + 7.3);
+    b.g.position.z = THREE.MathUtils.clamp(b.g.position.z, -7.3, 7.3);
+  }
+
+  let left = 0;
+  for (const b of beasts) {
+    for (const p of b.parts) {                               // loose parts fall to the floor
+      if (!p.off || p.obj.position.y <= 0.2 || hands.some(h => h.held === p)) continue;
+      p.v.y -= 9.8 * dt;
+      p.obj.position.addScaledVector(p.v, dt);
+      p.obj.position.x = THREE.MathUtils.clamp(p.obj.position.x, FX - 7.5, FX + 7.5);
+      p.obj.position.z = THREE.MathUtils.clamp(p.obj.position.z, -7.5, 7.5);
+      p.obj.rotation.x += dt * 5;
+      if (p.obj.position.y < 0.2) p.obj.position.y = 0.2;
+    }
+    const dead = b.parts[3].off;
+    b.g.visible = !dead;
+    if (dead) continue;
+    left++;
+    const held = !!holderOf(b) || b.g.position.y > 0.05;
+    const armed = !b.parts[0].off || !b.parts[1].off || !b.parts[2].off;
+    _md.set(headPos.x - b.g.position.x, 0, headPos.z - b.g.position.z);
+    const dist = _md.length();
+    if (grace <= 0 && armed && !held && dist > 0.3) {
+      _md.normalize();
+      b.g.position.addScaledVector(_md, 1.5 * dt);
+      for (const o of beasts) {                              // don't stack on each other
+        if (o === b || o.parts[3].off) continue;
+        _mp.subVectors(b.g.position, o.g.position).setY(0);
+        const d = _mp.length();
+        if (d > 0.001 && d < 1.2) b.g.position.addScaledVector(_mp, (1.2 - d) / d * 0.5);
+      }
+      b.g.position.x = THREE.MathUtils.clamp(b.g.position.x, FX - 7.3, FX + 7.3);
+      b.g.position.z = THREE.MathUtils.clamp(b.g.position.z, -7.3, 7.3);
+      b.g.rotation.y = Math.atan2(-_md.x, -_md.z);
+    }
+    b.claws.forEach((a, n) => { if (!b.parts[n].off) a.rotation.x = 1.2 + Math.sin(clock * 9 + n * 3) * 0.5; });
+    if (grace <= 0 && armed && !held && winTimer <= 0 && dist < 0.8 && headPos.y < 3) { leaveFacility(true); return; }
+  }
+  clock += dt;
+
+  if (left === 0) {
+    if (winTimer <= 0) { winTimer = 5; wins++; hands.forEach(h => pulse(h, 1, 600)); }
+    else if ((winTimer -= dt) <= 0) { leaveFacility(false); return; }
+  }
+  const rows = left ? ['KILL THE MONSTERS', 'Left: ' + left, 'Grip a monster, trigger to pull off'] : ['YOU WIN!', 'Wins: ' + wins];
+  facilitySign.setText(rows);
+  watch.setText([left ? 'LEFT ' + left : 'WIN']);
+}
 
 /* ================= VR BUTTON ================= */
 const enter = $('enter');
