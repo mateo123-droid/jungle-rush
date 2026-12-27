@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V8</title>
+<title>Jungle Rush V9</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -26,7 +26,7 @@
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V8</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V9</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -357,6 +357,7 @@ for (const [x, z] of [[-12,-11],[12,-11],[-12,-4],[12,4],[-6,12],[6,12],[13,-6]]
 }
 
 /* ================= MONKEYS ================= */
+const faces = [];                                     // every monkey face, so they can blink
 function makeMonkeyHead(furMat) {
   const h = new THREE.Group();                         // faces -Z
   ball(h, furMat, 0, 0, 0, 0.17);
@@ -368,7 +369,22 @@ function makeMonkeyHead(furMat) {
     ball(h, 0xffffff, s * 0.047, 0.045, -0.194, 0.008);
   }
   ball(h, 0xf2b98a, 0, -0.065, -0.12, 0.11, 0.075, 0.075);
-  ball(h, 0x6b2318, 0, -0.09, -0.19, 0.045, 0.012, 0.012);
+  ball(h, 0x6b2318, 0, -0.09, -0.19, 0.055, 0.026, 0.012);           // big grin
+  ball(h, 0xffffff, 0, -0.078, -0.2, 0.038, 0.009, 0.006);            // teeth
+  const lids = [];
+  for (const s of [-1, 1]) {
+    ball(h, 0x2fbf71, s * 0.055, 0.035, -0.19, 0.012, 0.012, 0.006);  // green eyes
+    ball(h, 0x050505, s * 0.055, 0.035, -0.196, 0.006, 0.006, 0.004);
+    ball(h, furMat, s * 0.058, 0.098, -0.14, 0.06, 0.017, 0.028).rotation.z = -s * 0.18;   // eyebrows
+    ball(h, 0x6b3d22, s * 0.022, -0.042, -0.193, 0.011, 0.008, 0.006);                     // nostrils
+    ball(h, 0xf08f7a, s * 0.09, -0.048, -0.158, 0.02, 0.013, 0.008);                       // cheeks
+    const lid = ball(h, 0xd99a6c, s * 0.055, 0.035, -0.2, 0.027, 0.027, 0.006);
+    lid.visible = false;
+    lids.push(lid);
+  }
+  for (const [x, y, tilt] of [[0, 0.19, 0], [-0.045, 0.17, 0.6], [0.045, 0.17, -0.6]])     // hair tuft
+    ball(h, furMat, x, y, -0.04, 0.024, 0.065, 0.024).rotation.z = tilt;
+  faces.push(lids);
   return h;
 }
 function makeMonkey(color) {
@@ -397,19 +413,20 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V8', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V9', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
 /* ================= COSMETICS ================= */
-const FURS = [0x8a4f24, 0x3a3a40, 0xd9d4cc, 0x3f7fd0, 0xd8589a, 0x56b04a];
-const FUR_NAMES = ['Brown', 'Night', 'Snow', 'Sky', 'Berry', 'Leaf'];
-const HAT_NAMES = ['No hat', 'Leaf crown', 'Banana hat', 'Explorer'];
+const FURS = [0x8a4f24, 0x3a3a40, 0xd9d4cc, 0x3f7fd0, 0xd8589a, 0x56b04a, 0xffc928];
+const FUR_NAMES = ['Brown', 'Night', 'Snow', 'Sky', 'Berry', 'Leaf', 'Gold'];
+const HAT_NAMES = ['No hat', 'Leaf crown', 'Banana hat', 'Explorer', 'Crown', 'Headphones', 'Ninja'];
 const FACE_NAMES = ['No extra', 'Shades', 'Flower'];
 let look = { fur: 0, hat: 0, face: 0 };
 try { Object.assign(look, JSON.parse(localStorage.getItem('jungleRushLook'))); } catch (e) {}
 
 function makeHat(i) {
+  if (i >= 4) return makeGear([2, 1, 0][i - 4]);
   const g = new THREE.Group();
   if (i === 1) for (let a = 0; a < 8; a++) {
     const t = a * Math.PI / 4;
@@ -968,7 +985,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V8', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V9', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -1776,6 +1793,86 @@ animateScenery = (t, dt) => {
     m.position.set(b.g.position.x, 0.03, b.g.position.z);
     m.scale.setScalar(b.g.scale.x > 0.9 ? 1.2 : 0.7);
   }
+};
+
+/* ================= COOLER MONKEYS ================= */
+const tails = [];
+function addTailTo(parent, material, y) {
+  const tail = new THREE.Group();
+  tail.position.set(0, y, 0.14);
+  const curve = new THREE.CatmullRomCurve3([V(0, 0, 0), V(0, -0.08, 0.2), V(0.04, 0.1, 0.33), V(0.08, 0.32, 0.27), V(0.04, 0.3, 0.16)]);
+  tail.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.032, 8), material));
+  ball(tail, material, 0.04, 0.3, 0.16, 0.038);
+  parent.add(tail);
+  tails.push(tail);
+}
+function makeGear(i) {                               // things a monkey can wear on its head
+  const g = new THREE.Group();
+  if (i === 0) {                                     // ninja headband
+    mesh(g, new THREE.TorusGeometry(0.168, 0.022, 8, 32), 0xe02030, 0, 0.09, 0).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) mesh(g, new THREE.BoxGeometry(0.035, 0.16, 0.012), 0xe02030, s * 0.035, 0.03, 0.18).rotation.z = s * 0.4;
+  }
+  if (i === 1) {                                     // headphones
+    mesh(g, new THREE.TorusGeometry(0.19, 0.018, 8, 24, Math.PI), 0x222228, 0, 0.02, 0);
+    for (const s of [-1, 1]) ball(g, 0x21d4fd, s * 0.2, 0.01, 0, 0.04, 0.065, 0.065);
+  }
+  if (i === 2) {                                     // gold crown
+    mesh(g, new THREE.CylinderGeometry(0.11, 0.1, 0.07, 20, 1, true), 0xffc928, 0, 0.19, 0).material.side = THREE.DoubleSide;
+    for (let a = 0; a < 6; a++) {
+      const x = Math.cos(a) * 0.105, z = Math.sin(a) * 0.105;
+      mesh(g, new THREE.ConeGeometry(0.028, 0.08, 6), 0xffc928, x, 0.25, z);
+      ball(g, a % 2 ? 0xff3060 : 0x30a0ff, x * 1.05, 0.19, z * 1.05, 0.017);
+    }
+  }
+  if (i === 3) {                                     // cool shades
+    for (const s of [-1, 1]) ball(g, 0x0a0a12, s * 0.06, 0.035, -0.207, 0.055, 0.035, 0.01);
+    mesh(g, new THREE.BoxGeometry(0.3, 0.012, 0.012), 0xffc928, 0, 0.055, -0.205);
+  }
+  if (i === 4) {                                     // backwards cap
+    ball(g, 0x3155ff, 0, 0.11, 0, 0.165, 0.09, 0.165);
+    ball(g, 0x3155ff, 0, 0.1, 0.17, 0.085, 0.015, 0.1);
+  }
+  return g;
+}
+
+addTailTo(torso, playerFur, -0.14);
+
+prey.forEach((b, i) => {
+  b.parts[2].obj.add(makeGear(i));
+  addTailTo(b.parts[3].obj, b.parts[3].obj.children[0].material, -0.15);
+});
+bots.forEach((b, i) => { b.head.add(makeGear([0, 4, 3][i])); addTailTo(b, b.fur, 0.3); });
+addTailTo(mango, mango.fur, 0.3);
+addTailTo(dummyMonkey, dummyMonkey.fur, 0.3);
+mango.head.add(makeGear(2));
+
+// speech bubbles for the monkeys you are hunting
+const TAUNTS = [["CAN'T CATCH ME!"], ['TOO SLOW!'], ['NOT MY ARMS!'], ['RUN, BANANAS!'], ['AAAAH!']];
+const bubbles = prey.map((b, i) => {
+  const m = makeSign(0.75, 0.22, TAUNTS[i], '#14361c');
+  m.visible = false;
+  scene.add(m);
+  return m;
+});
+
+const oldParty = animateScenery;
+animateScenery = (t, dt) => {
+  oldParty(t, dt);
+  tails.forEach((tail, i) => { tail.rotation.y = Math.sin(t * 4 + i) * 0.45; });
+  faces.forEach((lids, i) => { const shut = (t + i * 0.7) % 3.5 < 0.12; lids.forEach(l => l.visible = shut); });
+  prey.forEach((b, i) => {
+    const alive = b.g.visible && !b.parts[3].off;
+    const bubble = bubbles[i];
+    bubble.visible = alive && !b.parts[2].off && (t + i * 1.9) % 9 < 2;
+    if (bubble.visible) {
+      bubble.position.set(b.g.position.x, b.g.position.y + 1.45, b.g.position.z);
+      bubble.lookAt(headPos.x, headPos.y, headPos.z);
+    }
+    if (alive && b.g.position.y <= 0) b.g.position.y = Math.max(0, Math.sin(t * 9 + i * 2)) * 0.04;   // hop
+  });
+  bots.forEach((b, i) => { b.head.rotation.z = Math.sin(t * 5 + i) * 0.15; });
+  mango.head.rotation.y = Math.sin(t * 0.8) * 0.5;                  // Mango looks around
+  mango.position.y = 0.6 + Math.abs(Math.sin(t * 3)) * 0.06;        // and bounces
 };
 
 /* ================= VR BUTTON ================= */
