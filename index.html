@@ -1,29 +1,86 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jungle Rush</title>
 <style>
-body {
-  margin: 0;
-  overflow: hidden;
-  background: #163b20;
-  color: white;
-  font-family: Arial;
-  text-align: center;
+body { margin:0; overflow:hidden; font-family:Arial; background:#123; }
+#ui {
+ position:absolute; top:20px; width:100%;
+ text-align:center; color:white; z-index:5;
 }
-h1 { margin-top: 100px; }
-button {
-  padding: 18px 35px;
-  font-size: 22px;
-  border-radius: 15px;
-}
+button { padding:14px 24px; border:0; border-radius:12px; font-size:18px; }
 </style>
 </head>
 <body>
-<h1>🌴 JUNGLE RUSH 🌴</h1>
-<p>Welcome to the jungle!</p>
-<button onclick="alert('Game starting!')">
-PLAY
-</button>
+<div id="ui">
+<h1>🌴 JUNGLE RUSH</h1>
+<p>Welcome to the jungle</p>
+<button onclick="start()">PLAY</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+let scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb,10,60);
+
+let camera = new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1000);
+camera.position.set(0,2,6);
+
+let renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x334422,2));
+
+let ground = new THREE.Mesh(
+ new THREE.PlaneGeometry(200,200),
+ new THREE.MeshStandardMaterial({color:0x26732c})
+);
+ground.rotation.x=-Math.PI/2;
+scene.add(ground);
+
+for(let i=0;i<35;i++){
+ let tree=new THREE.Group();
+ let trunk=new THREE.Mesh(
+  new THREE.CylinderGeometry(.25,.4,3),
+  new THREE.MeshStandardMaterial({color:0x704020})
+ );
+ trunk.position.y=1.5;
+ tree.add(trunk);
+ let leaves=new THREE.Mesh(
+  new THREE.SphereGeometry(1.5,12,12),
+  new THREE.MeshStandardMaterial({color:0x075c25})
+ );
+ leaves.position.y=3.5;
+ tree.add(leaves);
+ tree.position.set((Math.random()-.5)*35,0,(Math.random()-.5)*35);
+ scene.add(tree);
+}
+
+let player=new THREE.Group();
+let body=new THREE.Mesh(
+ new THREE.SphereGeometry(.6,20,20),
+ new THREE.MeshStandardMaterial({color:0x2196f3})
+);
+body.position.y=1.5;
+player.add(body);
+scene.add(player);
+
+function start(){
+ document.getElementById("ui").style.display="none";
+}
+function animate(){
+ requestAnimationFrame(animate);
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
 </body>
 </html>
