@@ -6,10 +6,7 @@
 <title>Jungle Rush VR</title>
 <style>
 body{margin:0;overflow:hidden;font-family:Arial}
-#ui{
-position:absolute;top:15px;width:100%;
-text-align:center;color:white;z-index:5
-}
+#ui{position:absolute;top:15px;width:100%;text-align:center;color:white;z-index:5}
 button{padding:16px 25px;border:0;border-radius:12px;font-size:20px}
 #loading{
 position:fixed;inset:0;background:#102d1c;
@@ -77,7 +74,6 @@ new THREE.MeshStandardMaterial({color:0x075c25})
 );
 leaves.position.y=3.5;
 tree.add(leaves);
-
 tree.position.set((Math.random()-.5)*35,0,(Math.random()-.5)*35);
 world.add(tree);
 }
@@ -87,6 +83,8 @@ const arms=[];
 const previous=[null,null];
 const temp=new THREE.Vector3();
 const velocity=new THREE.Vector3();
+const forward=new THREE.Vector3();
+const right=new THREE.Vector3();
 
 for(let i=0;i<2;i++){
 const controller=renderer.xr.getController(i);
@@ -114,6 +112,13 @@ document.getElementById('ui').style.display='none';
 
 renderer.setAnimationLoop(()=>{
 if(renderer.xr.isPresenting){
+const direction=new THREE.Vector3();
+camera.getWorldDirection(direction);
+direction.y=0;
+direction.normalize();
+
+right.set(direction.z,0,-direction.x);
+
 for(let i=0;i<2;i++){
 const hand=new THREE.Vector3();
 controllers[i].getWorldPosition(hand);
@@ -121,15 +126,22 @@ arms[i].position.copy(hand);
 
 if(previous[i]){
 temp.subVectors(hand,previous[i]);
+
 if(hand.y<1.5){
-velocity.addScaledVector(temp,2.5);
+const forwardAmount=temp.dot(direction);
+const sideAmount=temp.dot(right);
+
+velocity.addScaledVector(direction,forwardAmount*.45);
+velocity.addScaledVector(right,sideAmount*.15);
 }
 }
+
 if(!previous[i])previous[i]=new THREE.Vector3();
 previous[i].copy(hand);
 }
+
 velocity.y=0;
-velocity.clampLength(0,.12);
+velocity.clampLength(0,.035);
 world.position.add(velocity);
 velocity.multiplyScalar(.88);
 }
