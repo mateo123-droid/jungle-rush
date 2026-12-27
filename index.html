@@ -5,19 +5,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jungle Rush VR</title>
 <style>
-body{margin:0;overflow:hidden}
+body{margin:0;overflow:hidden;font-family:Arial}
 #ui{
 position:absolute;top:15px;width:100%;
-text-align:center;color:white;
-font-family:Arial;z-index:5
+text-align:center;color:white;z-index:5
 }
-button{
-padding:16px 25px;border:0;
-border-radius:12px;font-size:20px
+button{padding:16px 25px;border:0;border-radius:12px;font-size:20px}
+#loading{
+position:fixed;inset:0;background:#102d1c;
+z-index:10;display:flex;flex-direction:column;
+align-items:center;justify-content:center;color:white;
 }
+.monkey{font-size:110px;animation:bounce 1s infinite alternate}
+@keyframes bounce{to{transform:translateY(-18px) rotate(5deg)}}
+#bar{width:220px;height:13px;background:#34533e;border-radius:20px;overflow:hidden;margin-top:15px}
+#fill{height:100%;width:0;background:#38d66b;transition:width .4s}
 </style>
 </head>
 <body>
+
+<div id="loading">
+<h1>🌴 JUNGLE RUSH</h1>
+<div class="monkey">🐵</div>
+<h2>GETTING THE JUNGLE READY</h2>
+<div id="bar"><div id="fill"></div></div>
+<p id="loadingText">Loading... 0%</p>
+</div>
 
 <div id="ui">
 <h1>🌴 JUNGLE RUSH</h1>
@@ -32,10 +45,7 @@ import * as THREE from
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
 
-const camera=new THREE.PerspectiveCamera(
-75,innerWidth/innerHeight,.1,1000
-);
-
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1000);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.xr.enabled=true;
@@ -43,7 +53,6 @@ document.body.appendChild(renderer.domElement);
 
 const world=new THREE.Group();
 scene.add(world);
-
 scene.add(new THREE.HemisphereLight(0xffffff,0x334422,2));
 
 const ground=new THREE.Mesh(
@@ -55,7 +64,6 @@ world.add(ground);
 
 for(let i=0;i<45;i++){
 const tree=new THREE.Group();
-
 const trunk=new THREE.Mesh(
 new THREE.CylinderGeometry(.25,.4,3),
 new THREE.MeshStandardMaterial({color:0x704020})
@@ -70,11 +78,7 @@ new THREE.MeshStandardMaterial({color:0x075c25})
 leaves.position.y=3.5;
 tree.add(leaves);
 
-tree.position.set(
-(Math.random()-.5)*35,
-0,
-(Math.random()-.5)*35
-);
+tree.position.set((Math.random()-.5)*35,0,(Math.random()-.5)*35);
 world.add(tree);
 }
 
@@ -110,37 +114,40 @@ document.getElementById('ui').style.display='none';
 
 renderer.setAnimationLoop(()=>{
 if(renderer.xr.isPresenting){
-
 for(let i=0;i<2;i++){
 const hand=new THREE.Vector3();
 controllers[i].getWorldPosition(hand);
-
 arms[i].position.copy(hand);
 
 if(previous[i]){
 temp.subVectors(hand,previous[i]);
-
 if(hand.y<1.5){
 velocity.addScaledVector(temp,2.5);
 }
 }
-
-if(!previous[i]){
-previous[i]=new THREE.Vector3();
-}
+if(!previous[i])previous[i]=new THREE.Vector3();
 previous[i].copy(hand);
 }
-
 velocity.y=0;
 velocity.clampLength(0,.12);
-
 world.position.add(velocity);
 velocity.multiplyScalar(.88);
-
 }
-
 renderer.render(scene,camera);
 });
+
+let progress=0;
+const loadingTimer=setInterval(()=>{
+progress=Math.min(progress+10,100);
+document.getElementById('fill').style.width=progress+'%';
+document.getElementById('loadingText').textContent='Loading... '+progress+'%';
+if(progress>=100){
+clearInterval(loadingTimer);
+setTimeout(()=>{
+document.getElementById('loading').style.display='none';
+},400);
+}
+},120);
 
 window.addEventListener('resize',()=>{
 camera.aspect=innerWidth/innerHeight;
