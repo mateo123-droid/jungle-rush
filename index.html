@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V7</title>
+<title>Jungle Rush V8</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -26,7 +26,7 @@
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V7</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V8</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -397,7 +397,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V7', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V8', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -968,7 +968,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V7', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V8', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -1392,7 +1392,12 @@ function updateFacility(dt) {
       if (thing) thing.v.subVectors(_rel, handLast[i]).divideScalar(dt).clampLength(0, 6);
       h.held = h.grabbed = null;
     } else if (!h.gripped) {                                 // just squeezed
-      const p = nearestPart(h.pos, p => p.off || !p.beast.parts[3].off);
+      const other = hands.find(o => o !== h && o.grabbed);
+      if (other && other.grabbed.parts[3].obj.getWorldPosition(_hit).distanceTo(h.pos) < 0.8) {
+        h.spread = { b: other.grabbed, start: h.pos.distanceTo(other.pos) };
+        pulse(h, 0.7, 90);
+      }
+      const p = h.spread ? null : nearestPart(h.pos, p => p.off || !p.beast.parts[3].off);
       if (p?.off) {                                          // a loose part
         hands.forEach(o => { if (o.held === p) o.held = null; });
         h.held = p;
@@ -1437,6 +1442,15 @@ function updateFacility(dt) {
       p.obj.position.copy(h.pos).sub(_hit);
     }
   });
+
+  for (const h of hands) {                                   // pull your hands apart to split the torso
+    if (!h.spread) continue;
+    const other = holderOf(h.spread.b);
+    if (!h.gripped || !other) { h.spread = null; continue; }
+    const pulledApart = h.pos.distanceTo(other.pos) - h.spread.start;
+    if (pulledApart > 0.3) splitTorso(h.spread.b, other, h);
+    else if (pulledApart > 0.08) pulse(h, pulledApart * 2, 20);   // strain buzz
+  }
 
   for (const b of crew) {                                  // dropped monsters fall back down
     if (holderOf(b)) continue;
@@ -1504,7 +1518,7 @@ function updateFacility(dt) {
     if (winTimer <= 0) { winTimer = 5; wins++; hands.forEach(h => pulse(h, 1, 600)); }
     else if ((winTimer -= dt) <= 0) { const wasHunting = hunting; leaveFacility(false); if (wasHunting) startMode('casual'); return; }
   }
-  const rows = left ? [hunting ? 'YOU ARE THE MONSTER' : 'KILL THE MONSTERS', 'Left: ' + left, 'Grip to hold, trigger to pull off'] : ['YOU WIN!', 'Wins: ' + wins];
+  const rows = left ? [hunting ? 'YOU ARE THE MONSTER' : 'KILL THE MONSTERS', 'Left: ' + left, 'Grip with both hands and pull apart!'] : ['YOU WIN!', 'Wins: ' + wins];
   facilitySign.setText(rows);
   watch.setText([left ? 'LEFT ' + left : 'WIN']);
 }
@@ -1594,6 +1608,174 @@ animateScenery = (t, dt) => {
     if (near < 10 && beat <= 0) { thump(); beat = 0.3 + near * 0.08; }        // faster when closer
     if (near < 12 && growl <= 0) { roar(); growl = 6 + Math.random() * 4; }
   } else if (inFacility && !hunting && growl <= 0) { roar(); growl = 5 + Math.random() * 3; }
+};
+
+/* ================= SPLITTING TORSOS ================= */
+const coreMat = new THREE.MeshBasicMaterial({ color: 0x8f0a12, side: THREE.DoubleSide });
+for (const b of [...beasts, ...prey]) {
+  const source = b.parts[3].obj.children[0];
+  b.halves = [-1, 1].map(side => {
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18, side * Math.PI / 2, Math.PI), source.material);
+    const core = new THREE.Mesh(new THREE.CircleGeometry(0.97, 28), coreMat);
+    core.rotation.y = Math.PI / 2;
+    g.add(shell, core);
+    g.scale.copy(source.scale).multiplyScalar(b.g.scale.x);
+    g.visible = false;
+    scene.add(g);
+    return { g, side, v: V() };
+  });
+}
+function splitTorso(b, handA, handB) {
+  const centre = b.parts[3].obj.getWorldPosition(V());
+  b.parts.forEach((p, n) => {
+    if (p.off) return;
+    p.off = true;
+    scene.attach(p.obj);
+    p.v.set(Math.random() * 3 - 1.5, 2.5, Math.random() * 3 - 1.5);
+    if (n === 3) p.obj.visible = false;                      // replaced by the two halves
+  });
+  [handA, handB].forEach((h, i) => {
+    const half = b.halves[i];
+    half.g.position.copy(h.pos);
+    half.g.rotation.set(0, Math.atan2(-fwd.x, -fwd.z), 0);
+    half.g.visible = true;
+    half.v.set(0, 0, 0);
+    h.grabbed = h.spread = null;
+    h.half = half;
+    pulse(h, 1, 250);
+  });
+  bleed(centre, 90);
+}
+const oldReset = resetParts;
+resetParts = () => {
+  oldReset();
+  for (const b of [...beasts, ...prey]) {
+    b.halves.forEach(h => h.g.visible = false);
+    b.parts.forEach(p => p.obj.visible = true);
+  }
+  hands.forEach(h => h.half = h.spread = null);
+};
+function updateHalves(dt) {
+  for (const b of [...beasts, ...prey]) for (const half of b.halves) {
+    if (!half.g.visible) continue;
+    const hand = hands.find(h => h.half === half);
+    if (hand && hand.gripped) { half.g.position.copy(hand.pos); continue; }
+    if (hand) hand.half = null;
+    if (half.g.position.y <= 0.15) continue;
+    half.v.y -= 9.8 * dt;
+    half.g.position.addScaledVector(half.v, dt);
+    half.g.rotation.z += half.side * dt * 3;
+    if (half.g.position.y < 0.15) half.g.position.y = 0.15;
+  }
+}
+
+/* ================= BETTER GRAPHICS ================= */
+renderer.toneMapping = THREE.ACESFilmicToneMapping;          // richer, movie-like colour
+renderer.toneMappingExposure = 1.3;
+
+function drawTex(base, draw, repeatX, repeatY) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = base;
+  g.fillRect(0, 0, 256, 256);
+  draw(g);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.anisotropy = 4;
+  return t;
+}
+const scribble = (colors, count, length, width, lean) => g => {
+  g.lineWidth = width;
+  for (let i = 0; i < count; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, a = Math.PI / 2 + (Math.random() - 0.5) * lean;
+    g.strokeStyle = colors[i % colors.length];
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * length, y + Math.sin(a) * length); g.stroke();
+  }
+};
+const panels = g => {
+  scribble(['#ffffff', '#b8b8b8'], 500, 6, 2, 6)(g);
+  g.strokeStyle = '#55585c'; g.lineWidth = 6; g.strokeRect(3, 3, 250, 250);
+  g.fillStyle = '#6a6d72';
+  for (const x of [18, 238]) for (const y of [18, 238]) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+};
+const grassMap = drawTex('#d5d5d5', scribble(['#ffffff', '#909090', '#bbbbbb'], 1800, 9, 2, 1), 14, 18);
+const leafMap = drawTex('#b0b0b0', scribble(['#ffffff', '#707070', '#dddddd'], 900, 9, 7, 6), 8, 3);
+const woodMap = drawTex('#e0e0e0', scribble(['#ffffff', '#a0a0a0', '#c4c4c4'], 500, 34, 3, 0.12), 3, 3);
+const metalMap = drawTex('#d8d8d8', panels, 6, 3);
+for (const [color, tex] of [[0x4f8f34, grassMap], [0x236b2c, leafMap], [0x9a6a3a, woodMap], [0x7a4a24, woodMap],
+                            [0xa4703c, woodMap], [0x6b4320, woodMap], [0x555b63, metalMap], [0x8a9099, metalMap]]) {
+  mat(color).map = tex;
+  mat(color).needsUpdate = true;
+}
+
+// ferns, flowers and glowing mushrooms (instanced, so the Quest can handle them)
+function scatter(geo, material, count, y, spread) {
+  const m = new THREE.InstancedMesh(geo, material, count), o = new THREE.Object3D();
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, r = 6.5 + Math.random() * spread, s = 0.6 + Math.random() * 0.8;
+    o.position.set(Math.cos(a) * r, y * s, THREE.MathUtils.clamp(Math.sin(a) * r, -14, 14));
+    o.rotation.set((Math.random() - 0.5) * 0.4, Math.random() * 6, (Math.random() - 0.5) * 0.4);
+    o.scale.setScalar(s);
+    o.updateMatrix();
+    m.setMatrixAt(i, o.matrix);
+  }
+  scene.add(m);
+}
+scatter(new THREE.ConeGeometry(0.3, 0.5, 5, 1, true), new THREE.MeshLambertMaterial({ color: 0x2f9e3a, side: THREE.DoubleSide }), 220, 0.22, 8);
+for (const c of [0xff5fa2, 0xffe135, 0xb06cff]) scatter(new THREE.IcosahedronGeometry(0.06, 0), glow(c), 45, 0.18, 8);
+scatter(new THREE.CylinderGeometry(0.025, 0.035, 0.16, 6), mat(0xe8dcc0), 50, 0.08, 7);
+scatter(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow(0x36f0d0), 50, 0.16, 7);
+
+// sky that fades from the horizon to the top
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { low: { value: new THREE.Color() }, high: { value: new THREE.Color() } },
+  vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 low; uniform vec3 high; varying vec3 p; void main(){ gl_FragColor = vec4(mix(low, high, clamp(normalize(p).y * 2.0, 0.0, 1.0)), 1.0); }'
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(85, 24, 16), skyMat);
+scene.add(sky);
+
+// facility props: pipes and barrels against the walls
+for (const y of [1.2, 3.6]) for (const x of [-7.8, 7.8])
+  mesh(scene, new THREE.CylinderGeometry(0.1, 0.1, 15.5, 10), 0x7b5a3a, FX + x, y, 0).rotation.x = Math.PI / 2;
+for (const [x, z] of [[-7.2, -7.2], [7.2, -7.2], [-7.2, 7.2], [7.2, 7.2]]) {
+  addTrunk(FX + x, z, 0.45, 1.1);
+  scene.children[scene.children.length - 1].material = mat(0x8a9099);
+  for (const y of [0.25, 0.85]) mesh(scene, new THREE.TorusGeometry(0.46, 0.035, 8, 20), 0xc9a227, FX + x, y, z).rotation.x = Math.PI / 2;
+}
+
+// soft shadows under every creature
+const shadowTex = drawTex('rgba(0,0,0,0)', g => {
+  g.clearRect(0, 0, 256, 256);
+  const r = g.createRadialGradient(128, 128, 10, 128, 128, 126);
+  r.addColorStop(0, 'rgba(0,0,0,0.65)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+}, 1, 1);
+const shadows = [hunter, ...beasts, ...prey].map(b => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  scene.add(m);
+  return { m, b };
+});
+
+const oldEffects = animateScenery;
+animateScenery = (t, dt) => {
+  oldEffects(t, dt);
+  updateHalves(dt);
+  const night = mode === 'monster';
+  skyMat.uniforms.low.value.setHex(night ? 0x1a0508 : 0xbfe3d0);
+  skyMat.uniforms.high.value.setHex(night ? 0x05020c : 0x3f8fd0);
+  sky.visible = !inFacility;
+  for (const { m, b } of shadows) {
+    m.visible = b.g.visible;
+    m.position.set(b.g.position.x, 0.03, b.g.position.z);
+    m.scale.setScalar(b.g.scale.x > 0.9 ? 1.2 : 0.7);
+  }
 };
 
 /* ================= VR BUTTON ================= */
