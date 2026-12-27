@@ -3,17 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V3</title>
+<title>Jungle Rush V4</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
-  #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(#1f6b39,#08200f);z-index:5;transition:opacity .6s}
-  #loading svg{width:min(55vw,230px);animation:bob 1.2s ease-in-out infinite alternate}
-  @keyframes bob{to{transform:translateY(-14px)}}
-  h1{margin:8px 0;font-size:clamp(30px,9vw,56px);color:#ffd23f;text-shadow:0 4px 0 #6b3d12;text-align:center}
-  #bar{width:min(70vw,320px);height:16px;border-radius:9px;background:#0006;overflow:hidden}
-  #fill{width:0;height:100%;background:#ffd23f;transition:width .3s}
-  #msg{margin:10px 16px;text-align:center}
+  #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#1f6b39,#04140a);z-index:5;transition:opacity .6s}
+  #loading svg{width:min(92vw,400px,52vh);animation:bob 1.2s ease-in-out infinite alternate}
+  @keyframes bob{to{transform:translateY(-10px)}}
+  #logo{display:flex;flex-direction:column;align-items:center;transform:rotate(-5deg);font:italic 900 clamp(40px,13vw,72px)/.9 Impact,system-ui,sans-serif;-webkit-text-stroke:2px #0b1f0d;text-shadow:0 6px 0 #0b1f0d}
+  #logo span:first-child{color:#5fe03a}
+  #logo span:last-child{color:#fff}
+  #msg{margin:6px 16px 10px;font-weight:800;letter-spacing:1px}
+  #bar{width:min(75vw,340px);height:20px;border-radius:12px;background:#0008;border:2px solid #cfe8cf;overflow:hidden}
+  #fill{width:0;height:100%;background:linear-gradient(#8cf25a,#3cae22)}
+  #pct{margin-top:4px;font-weight:800}
+  #tag{margin-top:12px;font-weight:900;color:#ffd23f;letter-spacing:2px}
   #enter{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:6;font-size:22px;font-weight:800;padding:14px 34px;border:0;border-radius:40px;background:#ffd23f;color:#3b2408;display:none;white-space:nowrap}
   #help{position:fixed;top:10px;left:10px;right:10px;z-index:4;font-size:13px;background:#0007;padding:8px 12px;border-radius:10px;text-align:center}
   #err{position:fixed;left:8px;right:8px;top:60px;z-index:9;background:#a11;padding:10px;border-radius:8px;display:none;font-size:13px}
@@ -22,23 +26,38 @@
 <body>
 
 <div id="loading">
+  <div id="logo"><span>JUNGLE</span><span>RUSH V4</span></div>
   <!-- Mango, the Jungle Rush mascot -->
-  <svg viewBox="0 0 200 200" aria-label="Mango the monkey">
-    <circle cx="38" cy="95" r="28" fill="#8a4f24"/><circle cx="38" cy="95" r="15" fill="#f2b98a"/>
-    <circle cx="162" cy="95" r="28" fill="#8a4f24"/><circle cx="162" cy="95" r="15" fill="#f2b98a"/>
-    <circle cx="100" cy="100" r="68" fill="#8a4f24"/>
-    <path d="M100 36C82 6 56 14 54 22c14 2 28 10 46 14zM100 36c8-26 34-30 42-22-14 4-24 14-42 22z" fill="#5fd03f"/>
-    <ellipse cx="78" cy="90" rx="27" ry="30" fill="#f2b98a"/><ellipse cx="122" cy="90" rx="27" ry="30" fill="#f2b98a"/>
-    <ellipse cx="100" cy="128" rx="48" ry="34" fill="#f2b98a"/>
-    <circle cx="80" cy="90" r="11" fill="#231208"/><circle cx="120" cy="90" r="11" fill="#231208"/>
-    <circle cx="84" cy="86" r="4" fill="#fff"/><circle cx="124" cy="86" r="4" fill="#fff"/>
-    <ellipse cx="92" cy="115" rx="4" ry="3" fill="#6b3d22"/><ellipse cx="108" cy="115" rx="4" ry="3" fill="#6b3d22"/>
-    <path d="M72 130q28 30 56 0z" fill="#6b2318"/>
-    <path d="M55 165q45 26 90 0l-45 32z" fill="#ff7a1a"/>
+  <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
+    <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
+    <g>
+      <path d="M160 190Q95 185 70 245" fill="none" stroke="#8a4f24" stroke-width="42" stroke-linecap="round"/>
+      <ellipse cx="66" cy="255" rx="30" ry="27" fill="#4a2c18"/>
+      <path d="M48 265L28 300M70 276L68 314M88 262L106 294" fill="none" stroke="#4a2c18" stroke-width="18" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(400 0) scale(-1 1)">
+      <path d="M160 190Q95 185 70 245" fill="none" stroke="#8a4f24" stroke-width="42" stroke-linecap="round"/>
+      <ellipse cx="66" cy="255" rx="30" ry="27" fill="#4a2c18"/>
+      <path d="M48 265L28 300M70 276L68 314M88 262L106 294" fill="none" stroke="#4a2c18" stroke-width="18" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(100 0)">
+      <circle cx="38" cy="95" r="28" fill="#8a4f24"/><circle cx="38" cy="95" r="15" fill="#f2b98a"/>
+      <circle cx="162" cy="95" r="28" fill="#8a4f24"/><circle cx="162" cy="95" r="15" fill="#f2b98a"/>
+      <circle cx="100" cy="100" r="68" fill="#8a4f24"/>
+      <path d="M100 36C82 6 56 14 54 22c14 2 28 10 46 14zM100 36c8-26 34-30 42-22-14 4-24 14-42 22z" fill="#5fd03f"/>
+      <ellipse cx="78" cy="90" rx="27" ry="30" fill="#f2b98a"/><ellipse cx="122" cy="90" rx="27" ry="30" fill="#f2b98a"/>
+      <ellipse cx="100" cy="128" rx="48" ry="34" fill="#f2b98a"/>
+      <circle cx="80" cy="90" r="11" fill="#231208"/><circle cx="120" cy="90" r="11" fill="#231208"/>
+      <circle cx="84" cy="86" r="4" fill="#fff"/><circle cx="124" cy="86" r="4" fill="#fff"/>
+      <ellipse cx="92" cy="115" rx="4" ry="3" fill="#6b3d22"/><ellipse cx="108" cy="115" rx="4" ry="3" fill="#6b3d22"/>
+      <path d="M72 130q28 30 56 0z" fill="#6b2318"/>
+      <path d="M55 164q45 24 90 0l-45 36z" fill="#ff7a1a"/>
+    </g>
   </svg>
-  <h1>JUNGLE RUSH V3</h1>
+  <div id="msg">LOADING THE JUNGLE...</div>
   <div id="bar"><div id="fill"></div></div>
-  <div id="msg">Mango is waking up the jungle...</div>
+  <div id="pct">0%</div>
+  <div id="tag">RUN &bull; CLIMB &bull; EXPLORE</div>
 </div>
 
 <div id="help">Trigger, A/X and B/Y move your fingers. Push off the floor with your hands. Right stick turns. Click the right stick to reset height.</div>
@@ -74,7 +93,11 @@ const HAND_RADIUS  = 0.07;
 const BOT_SPEED    = 2.4;
 
 const $ = id => document.getElementById(id);
-const progress = p => $('fill').style.width = p + '%';
+const progress = p => {
+  if (!$('fill')) return;
+  $('fill').style.width = p + '%';
+  $('pct').textContent = p + '%';
+};
 progress(15);
 
 /* ================= RENDERER ================= */
@@ -374,7 +397,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V3', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V4', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -937,8 +960,8 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V3', 'Loading...'], '#0d2b18');
-card.position.set(0, -0.35, -1.6);
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V4', 'Loading...'], '#0d2b18');
+card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
 introMango.rotation.y = Math.PI;
@@ -946,6 +969,14 @@ introMango.scale.setScalar(1.7);
 card.material.transparent = true;
 card.material.depthTest = false;
 card.renderOrder = 11;
+const skin = (x, y, z, sx, sy, sz, c) => ball(introMango, new THREE.MeshLambertMaterial({ color: c }), x, y, z, sx, sy, sz);
+skin(0, -0.25, 0.02, 0.13, 0.16, 0.1, 0x8a4f24);
+skin(0, -0.25, -0.06, 0.08, 0.11, 0.05, 0xf2b98a);
+for (const s of [-1, 1]) {                        // arms and 3-finger hands
+  for (let i = 0; i <= 8; i++) skin(s * (0.11 + i * 0.022), -0.2 - i * 0.008, -i * 0.022, 0.042, 0.042, 0.042, 0x8a4f24);
+  skin(s * 0.3, -0.27, -0.2, 0.055, 0.05, 0.045, 0x4a2c18);
+  for (const f of [-1, 0, 1]) skin(s * 0.3 + f * 0.038, -0.31, -0.235, 0.018, 0.036, 0.018, 0x4a2c18);
+}
 // draw the mascot after the dark background
 introMango.traverse(o => {
   if (!o.isMesh) return;
@@ -1025,8 +1056,7 @@ renderer.setAnimationLoop(() => {
 startMode('casual');
 checkOwner();
 window.gameReady = true;
-progress(100);
-setTimeout(() => {
+function showGame() {
   $('loading').style.opacity = 0;
   setTimeout(() => $('loading').remove(), 700);
   enter.style.display = 'block';
@@ -1034,7 +1064,13 @@ setTimeout(() => {
   else navigator.xr.isSessionSupported('immersive-vr').then(ok => {
     if (!ok) { enter.textContent = 'Preview only (open on Quest)'; enter.disabled = true; }
   });
-}, 1500);
+}
+let loaded = 0;                                   // count up to 100% over about 3 seconds
+progress(0);
+const counter = setInterval(() => {
+  progress(++loaded);
+  if (loaded >= 100) { clearInterval(counter); showGame(); }
+}, 30);
 </script>
 </body>
 </html>
