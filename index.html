@@ -12,7 +12,6 @@ body{margin:0;overflow:hidden;background:#102b19;font-family:Arial}
 </head>
 <body>
 <div id="loading"><h1>JUNGLE RUSH 🐵</h1><p>Loading jungle...</p></div>
-
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
@@ -37,44 +36,34 @@ scene.add(sun);
 
 const player=new THREE.Group();
 scene.add(player);
-
-// CAMERA MOVED FORWARD IN FRONT OF THE MONKEY FACE
 camera.position.set(0,1.6,-0.65);
 player.add(camera);
 
-const material=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
-const blue=material(0x168bd6);
-const blueLight=material(0x48baff);
-const blueDark=material(0x07558a);
-const bellyMat=material(0x91dcf3);
-const black=material(0x101820);
-const white=material(0xffffff);
-const pink=material(0xff9cb4);
-const wood=material(0x82502b);
-const darkWood=material(0x452817);
-const leaf=material(0x17652c);
-const leafLight=material(0x389a3c);
-const gold=material(0xffc62b);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+const blue=mat(0x168bd6),lightBlue=mat(0x48baff);
+const belly=mat(0x91dcf3),black=mat(0x101820);
+const white=mat(0xffffff),wood=mat(0x82502b);
+const darkWood=mat(0x452817),leaf=mat(0x17652c);
+const gold=mat(0xffc62b);
 
-function add(geo,mat,x,y,z,parent=scene){
- const o=new THREE.Mesh(geo,mat);
+function add(geo,m,x,y,z,parent=scene){
+ const o=new THREE.Mesh(geo,m);
  o.position.set(x,y,z);
  parent.add(o);
  return o;
 }
-function box(w,h,d,mat,x,y,z,parent=scene){
- return add(new THREE.BoxGeometry(w,h,d),mat,x,y,z,parent);
+function box(w,h,d,m,x,y,z,parent=scene){
+ return add(new THREE.BoxGeometry(w,h,d),m,x,y,z,parent);
 }
-function ball(x,y,z,sx,sy,sz,mat,parent=scene){
- const o=add(new THREE.SphereGeometry(1,16,12),mat,x,y,z,parent);
+function ball(x,y,z,sx,sy,sz,m,parent=scene){
+ const o=add(new THREE.SphereGeometry(1,16,12),m,x,y,z,parent);
  o.scale.set(sx,sy,sz);
  return o;
 }
-function cylinder(x,y,z,r1,r2,h,mat,parent=scene){
- return add(new THREE.CylinderGeometry(r1,r2,h,12),mat,x,y,z,parent);
+function cylinder(x,y,z,r1,r2,h,m,parent=scene){
+ return add(new THREE.CylinderGeometry(r1,r2,h,12),m,x,y,z,parent);
 }
-
-function makeSign(text,x,y,z,w,h){
+function sign(t,x,y,z,w,h){
  const c=document.createElement('canvas');
  c.width=1024;c.height=256;
  const ctx=c.getContext('2d');
@@ -83,31 +72,26 @@ function makeSign(text,x,y,z,w,h){
  ctx.strokeRect(10,10,1004,236);
  ctx.fillStyle='white';ctx.font='bold 105px Arial';
  ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillText(text,512,128);
- const tex=new THREE.CanvasTexture(c);
+ ctx.fillText(t,512,128);
  return add(new THREE.PlaneGeometry(w,h),
- new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}),x,y,z);
+ new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide}),x,y,z);
 }
 
-// WORLD GROUND
-const ground=add(new THREE.PlaneGeometry(150,150),material(0x397f32),0,-.4,0);
+// WORLD
+const ground=add(new THREE.PlaneGeometry(150,150),mat(0x397f32),0,-.4,0);
 ground.rotation.x=-Math.PI/2;
-
-// CONNECTED WALKWAY
 box(7,.15,55,wood,0,-.2,0);
 for(let z=-27;z<27;z+=2.5)box(6.8,.035,.09,darkWood,0,-.11,z);
 
-// MAIN LOBBY FLOOR
+// LOBBY
 box(19,.45,17,wood,0,-.02,0);
 box(18.5,.08,16.5,darkWood,0,.23,0);
-
-// MAIN LOBBY ARCH
 for(const x of [-8,8])box(.55,5,.55,darkWood,x,2.7,-7);
 box(16,.6,.6,darkWood,0,5.1,-7);
-makeSign('JUNGLE RUSH',0,4.2,-7.35,8,1.5);
-makeSign('WELCOME TO THE JUNGLE',0,2.8,7.8,7,.7);
+sign('JUNGLE RUSH',0,4.2,-7.35,8,1.5);
+sign('WELCOME TO THE JUNGLE',0,2.8,7.8,7,.7);
 
-// CONNECTED GAME ROOM
+// GAME ROOM
 box(19,.45,16,wood,0,-.02,-21);
 box(18.5,.08,15.5,darkWood,0,.23,-21);
 for(const x of [-9.3,9.3]){
@@ -115,9 +99,9 @@ for(const x of [-9.3,9.3]){
  box(.4,4,16,darkWood,x,2,-21);
 }
 box(19,4,.4,darkWood,0,2,-29);
-makeSign('GAME MODES',0,3.5,-28.75,7,1.1);
+sign('GAME MODES',0,3.5,-28.75,7,1.1);
 
-// CONNECTED COSMETICS ROOM
+// COSMETICS ROOM
 box(19,.45,16,wood,0,-.02,21);
 box(18.5,.08,15.5,darkWood,0,.23,21);
 for(const x of [-9.3,9.3]){
@@ -125,191 +109,116 @@ for(const x of [-9.3,9.3]){
  box(.4,4,16,darkWood,x,2,21);
 }
 box(19,4,.4,darkWood,0,2,29);
-makeSign('COSMETICS SHOP',0,3.5,28.75,7,1.1);
-
-// ROOFS AND DECORATIVE BEAMS
-for(const z of [-21,21]){
- for(const x of [-9,0,9])box(.25,.3,16,darkWood,x,4.15,z);
-}
-for(const z of [-7,7])box(.3,.3,16,darkWood,0,4.4,z);
+sign('COSMETICS SHOP',0,3.5,28.75,7,1.1);
 
 // TREES
 function tree(x,z,s=1){
  cylinder(x,1.5*s,z,.3*s,.45*s,3*s,wood);
  for(let i=0;i<5;i++){
   const a=i*Math.PI*2/5;
-  ball(x+Math.cos(a)*.6*s,2.8*s,z+Math.sin(a)*.6*s,
-  1*s,.9*s,1*s,i%2?leaf:leafLight);
+  ball(x+Math.cos(a)*.6*s,2.8*s,z+Math.sin(a)*.6*s,1*s,.9*s,1*s,leaf);
  }
  ball(x,3.5*s,z,1.1*s,.9*s,1.1*s,leaf);
 }
 for(let i=0;i<42;i++){
- const a=i/42*Math.PI*2;
- const r=19+Math.sin(i*3)*2;
+ const a=i/42*Math.PI*2,r=19+Math.sin(i*3)*2;
  tree(Math.cos(a)*r,Math.sin(a)*r,.8+Math.random()*.45);
 }
 
-// BUSHES AND ROCKS
-for(let i=0;i<45;i++){
- const x=(Math.random()-.5)*42;
- const z=(Math.random()-.5)*55;
- if(Math.abs(x)<11&&Math.abs(z)<30)continue;
- ball(x,.1,z,.8,.55,.8,i%2?leaf:leafLight);
-}
-for(let i=0;i<25;i++){
- const x=(Math.random()-.5)*40;
- const z=(Math.random()-.5)*45;
- if(Math.abs(x)<10&&Math.abs(z)<30)continue;
- const r=add(new THREE.DodecahedronGeometry(.6),material(0x777b70),x,.1,z);
- r.rotation.set(Math.random(),Math.random(),Math.random());
-}
-
-// GAME PORTALS
+// PORTALS
 function portal(x,z,color,label){
- add(new THREE.TorusGeometry(1.3,.17,12,36),material(color),x,1.7,z);
+ add(new THREE.TorusGeometry(1.3,.17,12,36),mat(color),x,1.7,z);
  add(new THREE.CircleGeometry(1.1,32),
  new THREE.MeshBasicMaterial({color,transparent:true,opacity:.3,side:THREE.DoubleSide}),x,1.7,z);
  box(3,.25,.7,darkWood,x,.3,z);
- makeSign(label,x,3.4,z,3,.65);
+ sign(label,x,3.4,z,3,.65);
 }
 portal(-5,-21,0x25bfff,'CASUAL');
 portal(0,-21,0xffc52d,'INFECTION');
 portal(5,-21,0xff4444,'HUNT');
 
-// MONKEY
+// PLAYER BODY
 const monkey=new THREE.Group();
 player.add(monkey);
-
-// BODY
 ball(0,1.02,0,.36,.44,.3,blue,monkey);
-ball(0,1.03,-.255,.26,.32,.075,bellyMat,monkey);
-
-// FUR TUFTS ON CHEST
+ball(0,1.03,-.255,.26,.32,.075,belly,monkey);
 for(let i=0;i<7;i++){
  const x=(i-3)*.07;
- const tuft=ball(x,1.22-Math.abs(i-3)*.018,-.31,.045,.085,.025,blueLight,monkey);
+ const tuft=ball(x,1.22-Math.abs(i-3)*.018,-.31,.045,.085,.025,lightBlue,monkey);
  tuft.rotation.z=(i-3)*.12;
 }
 
 // HEAD
 ball(0,1.54,-.015,.36,.35,.32,blue,monkey);
-
-// MUZZLE AND NOSE
-ball(0,1.4,-.31,.23,.15,.09,bellyMat,monkey);
+ball(0,1.4,-.31,.23,.15,.09,belly,monkey);
 ball(0,1.37,-.39,.065,.045,.035,black,monkey);
-for(const x of [-.07,.07]){
- ball(x,1.33,-.38,.025,.018,.015,blueDark,monkey);
-}
-
-// EYES AND EYEBROWS
 for(const x of [-.14,.14]){
  ball(x,1.61,-.29,.09,.105,.045,white,monkey);
  ball(x,1.61,-.33,.044,.06,.025,black,monkey);
  ball(x-.014,1.635,-.35,.018,.02,.012,white,monkey);
- const brow=ball(x,1.75,-.29,.12,.035,.035,blueDark,monkey);
+ const brow=ball(x,1.75,-.29,.12,.035,.035,mat(0x07558a),monkey);
  brow.rotation.z=x>0?-.15:.15;
 }
-
-// EARS
 for(const x of [-.36,.36]){
  ball(x,1.57,-.015,.14,.16,.1,blue,monkey);
- ball(x,1.57,-.09,.075,.09,.035,pink,monkey);
+ ball(x,1.57,-.09,.075,.09,.035,mat(0xff9cb4),monkey);
 }
-
-// HEAD FUR
 for(let i=0;i<3;i++){
- const tuft=add(new THREE.ConeGeometry(.09,.23,8),blue,(i-1)*.11,1.88,-.015,monkey);
+ const tuft=add(new THREE.ConeGeometry(.09,.23,8),lightBlue,(i-1)*.11,1.88,-.015,monkey);
  tuft.rotation.z=(i-1)*-.3;
 }
 
-// COSMETICS ATTACHMENT POINT
+// COSMETICS
 const cosmeticSlot=new THREE.Group();
 cosmeticSlot.position.set(0,1.84,0);
 monkey.add(cosmeticSlot);
 let equipped=null;
-
-// COSMETIC MODELS
 function makeCosmetic(type){
  const g=new THREE.Group();
-
  if(type==='CROWN'){
   cylinder(0,.03,0,.22,.22,.09,gold,g);
-  add(new THREE.CylinderGeometry(.13,.22,.28,5,1),gold,0,.18,0,g);
-  for(let i=0;i<5;i++){
-   const a=i/5*Math.PI*2;
-   ball(Math.cos(a)*.16,.34,Math.sin(a)*.16,.045,.06,.045,gold,g);
-  }
-  ball(0,.34,0,.06,.06,.06,material(0xff3030),g);
+  add(new THREE.CylinderGeometry(.13,.22,.28,5),gold,0,.18,0,g);
  }
  if(type==='CAP'){
-  ball(0,.03,0,.25,.15,.24,material(0xe52d32),g);
-  const brim=add(new THREE.CylinderGeometry(.23,.23,.035,24),material(0xe52d32),0,-.045,-.12,g);
-  brim.scale.set(1,.6,.7);
-  box(.04,.13,.04,white,0,.13,-.2,g);
+  ball(0,.03,0,.25,.15,.24,mat(0xe52d32),g);
+  cylinder(0,-.045,-.12,.23,.23,.035,mat(0xe52d32),g);
  }
  if(type==='GLASSES'){
-  const frame=material(0x202020);
   for(const x of [-.14,.14]){
-   add(new THREE.TorusGeometry(.105,.025,8,24),frame,x,-.15,-.28,g);
-   ball(x,-.15,-.285,.09,.085,.025,material(0x55c9ed,.2),g);
+   add(new THREE.TorusGeometry(.105,.025,8,24),black,x,-.15,-.28,g);
+   ball(x,-.15,-.285,.09,.085,.025,mat(0x55c9ed),g);
   }
-  box(.12,.035,.035,frame,0,-.15,-.28,g);
-  box(.17,.025,.035,frame,-.3,-.15,-.25,g);
-  box(.17,.025,.035,frame,.3,-.15,-.25,g);
- }
- if(type==='HEADPHONES'){
-  const band=add(new THREE.TorusGeometry(.25,.035,10,32,Math.PI),material(0x252525),0,.02,0,g);
-  band.rotation.z=Math.PI;
-  for(const x of [-.25,.25]){
-   ball(x,-.06,0,.09,.13,.1,material(0x252525),g);
-   ball(x,-.06,-.07,.06,.08,.025,material(0x29baff),g);
-  }
- }
- if(type==='COWBOY HAT'){
-  cylinder(0,.03,0,.28,.28,.06,material(0x9b5b26),g);
-  const top=add(new THREE.CylinderGeometry(.16,.2,.22,16),material(0x9b5b26),0,.16,0,g);
-  top.scale.z=.8;
-  box(.04,.04,.3,material(0x5b3018),0,.2,-.01,g);
- }
- if(type==='BANDANA'){
-  const cloth=add(new THREE.SphereGeometry(.28,16,12),material(0xe52d32),0,-.19,-.02,g);
-  cloth.scale.set(1,.42,.9);
-  const knot=add(new THREE.ConeGeometry(.09,.22,4),material(0xe52d32),.24,-.2,.02,g);
-  knot.rotation.z=-.9;
+  box(.12,.035,.035,black,0,-.15,-.28,g);
  }
  if(type==='HALO'){
-  const halo=add(new THREE.TorusGeometry(.25,.035,10,32),gold,0,.3,0,g);
-  halo.rotation.x=.12;
+  const h=add(new THREE.TorusGeometry(.25,.035,10,32),gold,0,.3,0,g);
+  h.rotation.x=.12;
  }
  return g;
 }
-
-// COSMETIC DISPLAY SHOP
 const cosmetics=[
- {name:'CROWN',color:0xffcc22,x:-6},
- {name:'CAP',color:0xe52d32,x:-4},
- {name:'GLASSES',color:0x55c9ed,x:-2},
- {name:'HEADPHONES',color:0x252525,x:0},
- {name:'COWBOY HAT',color:0x9b5b26,x:2},
- {name:'BANDANA',color:0xe52d32,x:4},
- {name:'HALO',color:0xffdd55,x:6}
+ {name:'CROWN',x:-6},{name:'CAP',x:-4},
+ {name:'GLASSES',x:-2},{name:'HALO',x:0}
 ];
-
-const displayObjects=[];
+const displays=[];
 for(const item of cosmetics){
- const x=item.x,z=21;
- cylinder(x,.35,z,.7,.7,.45,darkWood);
- cylinder(x,.62,z,.48,.48,.12,gold);
+ cylinder(item.x,.35,21,.7,.7,.45,darkWood);
  const preview=makeCosmetic(item.name);
- preview.position.set(x,1.2,z);
+ preview.position.set(item.x,1.2,21);
  scene.add(preview);
- makeSign(item.name,x,2.4,z,2,.45);
- displayObjects.push({item,preview});
+ sign(item.name,item.x,2.4,21,2,.45);
+ displays.push(item);
+}
+function equip(name){
+ if(equipped)cosmeticSlot.remove(equipped);
+ equipped=makeCosmetic(name);
+ cosmeticSlot.add(equipped);
 }
 
-// PLAYER ARMS AND HANDS
+// HANDS AND FINGERS
 const controllers=[];
 const arms=[];
+const fingerControls=[];
 const previous=[null,null];
 const up=new THREE.Vector3(0,1,0);
 const handWorld=new THREE.Vector3();
@@ -323,15 +232,21 @@ const push=new THREE.Vector3();
 function makeHand(){
  const hand=new THREE.Group();
  ball(0,0,0,.12,.09,.13,blue,hand);
+ const fingers=[];
  for(let i=0;i<3;i++){
   const x=(i-1)*.095;
   const length=i===1?.2:.17;
-  const finger=cylinder(x,0,-length/2,.035,.042,length,blue,hand);
-  finger.rotation.x=Math.PI/2;
-  ball(x,0,-length,.037,.037,.037,blueLight,hand);
+  const finger=new THREE.Group();
+  finger.position.set(x,0,-.06);
+  hand.add(finger);
+  cylinder(0,0,-length/2,.035,.042,length,blue,finger);
+  ball(0,0,-length,.037,.037,.037,lightBlue,finger);
+  fingers.push(finger);
  }
+ fingerControls.push(fingers);
  return hand;
 }
+
 for(let i=0;i<2;i++){
  const controller=renderer.xr.getController(i);
  player.add(controller);
@@ -354,7 +269,7 @@ avatarPreview.position.set(0,0,.25);
 mirror.add(avatarPreview);
 ball(0,-.3,0,.3,.4,.25,blue,avatarPreview);
 ball(0,.42,0,.3,.3,.27,blue,avatarPreview);
-ball(0,.32,-.23,.18,.12,.06,bellyMat,avatarPreview);
+ball(0,.32,-.23,.18,.12,.06,belly,avatarPreview);
 for(const x of [-.12,.12]){
  ball(x,.46,-.23,.065,.075,.035,white,avatarPreview);
  ball(x,.46,-.26,.03,.04,.02,black,avatarPreview);
@@ -363,26 +278,46 @@ const previewArms=[];
 for(let i=0;i<2;i++){
  previewArms.push(add(new THREE.CylinderGeometry(.06,.08,1,10),blue,0,0,0,avatarPreview));
 }
-makeSign('MIRROR',-8.8,3.9,0,2.5,.55);
+sign('MIRROR',-8.8,3.9,0,2.5,.55);
 
-// EQUIP COSMETIC WHEN HAND TOUCHES DISPLAY
-const equippedNames=new Set();
-function equip(name){
- if(equipped)monkey.remove(equipped);
- equipped=makeCosmetic(name);
- cosmeticSlot.add(equipped);
- equippedNames.clear();
- equippedNames.add(name);
+// CONTROLLER BUTTONS
+function updateFingers(){
+ const session=renderer.xr.getSession();
+ if(!session)return;
+
+ const sources=[...session.inputSources];
+ for(let i=0;i<2;i++){
+  const source=sources.find(s=>s.handedness===(i===0?'left':'right'));
+  const pad=source?.gamepad;
+  if(!pad)continue;
+
+  const fingers=fingerControls[i];
+  const pressed=(index)=>!!pad.buttons[index]?.pressed;
+
+  // Pointer finger: trigger
+  fingers[0].rotation.x=pressed(0)?-1.0:0;
+
+  // Middle finger: X on left, A on right
+  fingers[1].rotation.x=pressed(4)?-1.0:0;
+
+  // Ring finger: Y on left, B on right
+  fingers[2].rotation.x=pressed(5)?-1.0:0;
+ }
 }
 
 // MOVEMENT AND ARM TRACKING
 function update(){
+ updateFingers();
  camera.getWorldPosition(headWorld);
+
  const forward=new THREE.Vector3();
  camera.getWorldDirection(forward);
  forward.y=0;
  forward.normalize();
  const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+
+ // Body turns with headset direction
+ monkey.rotation.y=Math.atan2(-forward.x,-forward.z);
 
  for(let i=0;i<2;i++){
   controllers[i].getWorldPosition(handWorld);
@@ -398,6 +333,7 @@ function update(){
   arms[i].scale.set(1,Math.max(length,.01),1);
   arms[i].quaternion.setFromUnitVectors(up,direction.normalize());
 
+  // Mirror arm preview
   const side=i===0?-1:1;
   const sx=side*.2,sy=-.1;
   const ex=side*.2+(handLocal.x-shoulderLocal.x)*.7;
@@ -408,15 +344,13 @@ function update(){
   pa.scale.set(1,Math.max(.01,Math.sqrt(dx*dx+dy*dy)),1);
   pa.rotation.z=-Math.atan2(dx,dy);
 
-  if(renderer.xr.isPresenting){
-   for(const display of displayObjects){
-    const displayPos=new THREE.Vector3(display.item.x,1.2,21);
-    if(handWorld.distanceTo(displayPos)<.65){
-     if(!equippedNames.has(display.item.name))equip(display.item.name);
-    }
-   }
+  // Touch cosmetic displays
+  for(const display of displays){
+   const displayPos=new THREE.Vector3(display.x,1.2,21);
+   if(handWorld.distanceTo(displayPos)<.65) equip(display.name);
   }
 
+  // Floor push movement
   const touching=handLocal.y<.65;
   if(touching&&previous[i]!==null){
    push.subVectors(previous[i],handLocal);
@@ -435,13 +369,11 @@ renderer.setAnimationLoop(()=>{
  if(renderer.xr.isPresenting)update();
  renderer.render(scene,camera);
 });
-
 addEventListener('resize',()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
-
 setTimeout(()=>document.getElementById('loading').remove(),1800);
 </script>
 </body>
