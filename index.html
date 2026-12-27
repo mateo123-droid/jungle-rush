@@ -1074,3 +1074,70 @@ const counter = setInterval(() => {
 </script>
 </body>
 </html>
+/* ================= GORE ================= */
+scene.background.setHex(0x1a0508);
+scene.fog.color.setHex(0x1a0508);
+scene.fog.near = 6;
+scene.fog.far = 32;
+scene.children.filter(o => o.isHemisphereLight).forEach(l => { l.color.setHex(0xff8a80); l.intensity = 1.3; });
+
+const bloodMat = new THREE.MeshBasicMaterial({ color: 0x9b0000 });
+const drip = Array.from({ length: 90 }, () => {
+  const m = ball(scene, bloodMat, 0, 0, 0, 0.04);
+  m.visible = false;
+  m.v = V();
+  return m;
+});
+const splatGeo = new THREE.CircleGeometry(1, 10);
+const splats = Array.from({ length: 60 }, () => {
+  const m = new THREE.Mesh(splatGeo, bloodMat);
+  m.rotation.x = -Math.PI / 2;
+  m.visible = false;
+  scene.add(m);
+  return m;
+});
+const flash = new THREE.Mesh(SPHERE, new THREE.MeshBasicMaterial({ color: 0xaa0000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false }));
+flash.scale.setScalar(0.5);
+flash.renderOrder = 9;
+flash.visible = false;
+scene.add(flash);
+let nextDrip = 0, nextSplat = 0, hurt = 0;
+
+function bleed(p, n) {
+  for (let i = 0; i < n; i++) {
+    const d = drip[nextDrip++ % drip.length];
+    d.position.copy(p);
+    d.v.set(Math.random() * 4 - 2, Math.random() * 4, Math.random() * 4 - 2);
+    d.scale.setScalar(0.02 + Math.random() * 0.07);
+    d.visible = true;
+  }
+}
+function tickGore(dt) {
+  for (const d of drip) {
+    if (!d.visible) continue;
+    d.v.y -= 9.8 * dt;
+    d.position.addScaledVector(d.v, dt);
+    if (d.position.y < 0.03) {
+      d.visible = false;
+      const s = splats[nextSplat++ % splats.length];
+      s.position.set(d.position.x, 0.025 + Math.random() * 0.005, d.position.z);
+      s.scale.setScalar(0.06 + Math.random() * 0.2);
+      s.visible = true;
+    }
+  }
+  hurt = Math.max(0, hurt - dt);
+  flash.visible = hurt > 0;
+  flash.material.opacity = hurt;
+  flash.position.copy(headPos);
+}
+
+// hooks the gore into your game, so no other edits are needed
+const oldModes = updateModes;
+updateModes = dt => {
+  const wasIt = youAreIt, oldTags = tags;
+  oldModes(dt);
+  if (tags > oldTags) bleed(itBot.position.clone().setY(0.6), 60);
+  if (youAreIt && !wasIt) { bleed(headPos, 40); hurt = 0.6; }
+  tickGore(dt);
+};
+  
