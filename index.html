@@ -38,10 +38,7 @@ import * as THREE from
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
 
-const camera=new THREE.PerspectiveCamera(
-75,innerWidth/innerHeight,.1,1000
-);
-
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1000);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.xr.enabled=true;
@@ -49,7 +46,6 @@ document.body.appendChild(renderer.domElement);
 
 const world=new THREE.Group();
 scene.add(world);
-
 scene.add(new THREE.HemisphereLight(0xffffff,0x334422,2));
 
 const ground=new THREE.Mesh(
@@ -76,10 +72,7 @@ new THREE.MeshStandardMaterial({color:0x075c25})
 leaves.position.y=3.5;
 tree.add(leaves);
 
-tree.position.set(
-(Math.random()-.5)*35,0,
-(Math.random()-.5)*35
-);
+tree.position.set((Math.random()-.5)*35,0,(Math.random()-.5)*35);
 world.add(tree);
 }
 
@@ -115,9 +108,7 @@ const session=await navigator.xr.requestSession(
 );
 await renderer.xr.setSession(session);
 document.getElementById('ui').style.display='none';
-}catch(e){
-alert(e.message);
-}
+}catch(e){alert(e.message);}
 };
 
 renderer.setAnimationLoop(()=>{
@@ -128,39 +119,32 @@ camera.updateMatrixWorld(true);
 const movement=new THREE.Vector3();
 
 for(let i=0;i<2;i++){
-
 controllers[i].getWorldPosition(hand);
 
-const isTouching=hand.y<0.22;
+const isTouching=hand.y<0.8;
 
 if(previous[i] && isTouching && touching[i]){
-
 push.subVectors(previous[i],hand);
 push.y=0;
 push.clampLength(0,0.08);
-
 movement.add(push);
 }
 
-previous[i] ??= new THREE.Vector3();
+previous[i] ??=new THREE.Vector3();
 previous[i].copy(hand);
 touching[i]=isTouching;
 
-// Position shoulder relative to headset
 shoulder.set(i===0?-.22:.22,-.25,-.1);
 shoulder.applyQuaternion(camera.quaternion);
 shoulder.add(camera.position);
 
-// Stretch arm between shoulder and hand
 armDirection.subVectors(hand,shoulder);
 const length=armDirection.length();
 
 arms[i].position.copy(shoulder).add(hand).multiplyScalar(.5);
 
 if(length>.001){
-arms[i].quaternion.setFromUnitVectors(
-up,armDirection.normalize()
-);
+arms[i].quaternion.setFromUnitVectors(up,armDirection.normalize());
 arms[i].scale.set(1,length,1);
 }
 }
@@ -176,14 +160,11 @@ let progress=0;
 const loadingTimer=setInterval(()=>{
 progress=Math.min(progress+10,100);
 document.getElementById('fill').style.width=progress+'%';
-document.getElementById('loadingText').textContent=
-'Loading... '+progress+'%';
+document.getElementById('loadingText').textContent='Loading... '+progress+'%';
 
 if(progress>=100){
 clearInterval(loadingTimer);
-setTimeout(()=>{
-document.getElementById('loading').style.display='none';
-},400);
+setTimeout(()=>document.getElementById('loading').style.display='none',400);
 }
 },120);
 
