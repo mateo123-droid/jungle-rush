@@ -89,7 +89,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 
 /* ================= SETTINGS (change these to tune the game) ================= */
 const EYE_HEIGHT   = 1.1;   // how tall your monkey is
-const ARM_STRETCH  = 0;     // extra reach (0 = none)
+const ARM_STRETCH  = 0.6;   // extra reach (0 = none)
 const JUMP_BOOST   = 1.15;  // launch strength when you push off
 const MAX_SPEED    = 7;
 const GRAVITY      = 9.8;
@@ -2532,7 +2532,7 @@ animateScenery = (t, dt) => {
 };
 
 /* ================= MIC AND TALKING ================= */
-const SCREAM_LEVEL = 0.22;                       // lower this if screaming does not pop your eyes
+const SCREAM_LEVEL = 0.09;                       // lower this if screaming does not pop your eyes
 const voice = { stream: null, analyser: null, data: null, muted: false, asking: false, level: 0, scream: false, hold: 0,
                 out: new Map(), inn: new Map(), waiting: new Set(), deaf: false };
 
@@ -2541,7 +2541,8 @@ async function micOn() {
   voice.asking = true;
   try {
     initAudio();
-    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    audio.resume();
     voice.analyser = audio.createAnalyser();
     voice.analyser.fftSize = 1024;
     voice.data = new Float32Array(voice.analyser.fftSize);
@@ -2568,6 +2569,7 @@ function listen(dt) {
   if (loud > SCREAM_LEVEL) voice.hold = 0.25;              // eyes stay out while you keep screaming
   else voice.hold -= dt;
   voice.scream = voice.hold > 0;
+  showMic(loud);
 }
 function animateFace(f, talk, scream, dt) {
   f.open += ((scream ? 1.4 : talk) - f.open) * Math.min(1, dt * 25);
@@ -2616,6 +2618,16 @@ function voiceTick() {
     v.el.muted = voice.deaf;
     v.el.volume = THREE.MathUtils.clamp(1 - (d - 2) / 18, 0.08, 1);
   }
+}
+// a meter over the mirror, so you can see if the game hears you
+const micSign = makeSign(1.6, 0.4, ['MIC OFF'], '#2a1d40');
+micSign.position.set(-14.4, 2.5, 4.5);
+micSign.rotation.y = Math.PI / 2;
+scene.add(micSign);
+function showMic(loud) {
+  const bars = Math.min(10, Math.round(loud / SCREAM_LEVEL * 7));
+  micSign.setText(!voice.stream ? ['MIC OFF', 'Exit VR and tap TURN ON MIC'] : voice.muted ? ['MIC MUTED', 'Slap the MIC button']
+    : [voice.scream ? 'SCREAMING!' : 'MIC ON', '|'.repeat(bars) || '.']);
 }
 const talkEffects = animateScenery;
 animateScenery = (t, dt) => {
