@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V9</title>
+<title>Jungle Rush V10</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -26,7 +26,7 @@
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V9</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V10</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -413,7 +413,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V9', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V10', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -738,6 +738,7 @@ function updateModes(dt) {
     clock += dt;
     tagCooldown -= dt;
     for (const b of bots) {
+      if (b.gone) continue;
       _bp.copy(b.position).setY(b.position.y + 0.55);
       const toPlayer = _m.set(headPos.x - b.position.x, 0, headPos.z - b.position.z);
       const dist = toPlayer.length();
@@ -985,7 +986,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V9', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V10', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -1387,7 +1388,7 @@ function updateFacility(dt) {
     for (const b of crew) {
       b.g.updateMatrixWorld(true);
       for (const p of b.parts) {
-        if (!filter(p)) continue;
+        if (b.gone || !filter(p)) continue;
         p.obj.updateMatrixWorld(true);
         const d = p.obj.localToWorld(_hit.copy(p.offset)).distanceTo(point);
         if (d < p.r + 0.15 && d < bestD) { best = p; bestD = d; }
@@ -1399,7 +1400,7 @@ function updateFacility(dt) {
 
   hands.forEach((h, i) => {
     _rel.subVectors(h.pos, headPos);
-    const gripping = !!(h.ctrl && h.pad?.buttons[1]?.pressed);
+    const gripping = !!(h.ctrl && !h.stick && h.pad?.buttons[1]?.pressed);
     const trigger = !!(h.pad?.buttons[0]?.value > 0.7);
     const pulled = trigger && !h.trig;                       // fires once per squeeze
     h.trig = trigger;
@@ -1490,7 +1491,7 @@ function updateFacility(dt) {
       p.obj.rotation.x += dt * 5;
       if (p.obj.position.y < 0.2) p.obj.position.y = 0.2;
     }
-    const dead = b.parts[3].off;
+    const dead = b.parts[3].off || !!b.gone;
     b.g.visible = !dead;
     if (dead) continue;
     left++;
@@ -1861,7 +1862,7 @@ animateScenery = (t, dt) => {
   tails.forEach((tail, i) => { tail.rotation.y = Math.sin(t * 4 + i) * 0.45; });
   faces.forEach((lids, i) => { const shut = (t + i * 0.7) % 3.5 < 0.12; lids.forEach(l => l.visible = shut); });
   prey.forEach((b, i) => {
-    const alive = b.g.visible && !b.parts[3].off;
+    const alive = b.g.visible && !b.parts[3].off && !b.gone;
     const bubble = bubbles[i];
     bubble.visible = alive && !b.parts[2].off && (t + i * 1.9) % 9 < 2;
     if (bubble.visible) {
@@ -1873,6 +1874,140 @@ animateScenery = (t, dt) => {
   bots.forEach((b, i) => { b.head.rotation.z = Math.sin(t * 5 + i) * 0.15; });
   mango.head.rotation.y = Math.sin(t * 0.8) * 0.5;                  // Mango looks around
   mango.position.y = 0.6 + Math.abs(Math.sin(t * 3)) * 0.06;        // and bounces
+};
+
+/* ================= VENT TO THE MOD ROOM ================= */
+function makeVent(z) {
+  const g = new THREE.Group();
+  mesh(g, new THREE.BoxGeometry(1, 0.8, 0.04), 0x14161a);
+  for (let i = 0; i < 6; i++) mesh(g, new THREE.BoxGeometry(0.9, 0.05, 0.08), 0x9aa0a8, 0, -0.3 + i * 0.12, 0).rotation.x = 0.5;
+  g.position.set(-4, 0.9, z);
+  scene.add(g);
+  return g;
+}
+const vents = [{ g: makeVent(14.46), toZ: 17 }, { g: makeVent(15.54), toZ: 13 }];
+let ventWait = 0;
+function useVent(toZ) {
+  rig.position.x += -4 - headPos.x;
+  rig.position.z += toZ - headPos.z;
+  rig.position.y = -heightOffset;
+  velocity.set(0, 0, 0);
+  history = [];
+  wasPlanted = false;
+  readHead();
+  hands.forEach(h => { h.touching = false; if (h.ctrl) { findTarget(h); h.pos.copy(h.target); } pulse(h, 0.6, 120); });
+  ventWait = 1.5;
+}
+
+/* ================= MOD STICKS ================= */
+// there is no online play, so the sticks work on the monkey bots
+const dummies = [[-3, 0xc97b2a], [3, 0x56b04a]].map(([x, color]) => {
+  const d = makeMonkey(color);
+  d.position.set(x, 0, 19);
+  return d;
+});
+const targets = [
+  ...dummies.map(d => ({ bot: d, body: d })),
+  ...bots.map(b => ({ bot: b, body: b })),
+  ...prey.map(b => ({ bot: b, body: b.g }))
+];
+function makeStick(kind, color, x) {
+  const g = new THREE.Group();
+  mesh(g, new THREE.CylinderGeometry(0.018, 0.022, 0.6, 10), 0x6b4320, 0, 0, -0.3).rotation.x = Math.PI / 2;
+  ball(g, glow(color), 0, 0, -0.65, 0.065);
+  mesh(g, new THREE.TorusGeometry(0.05, 0.012, 8, 20), 0xffc928, 0, 0, -0.57);
+  scene.add(g);
+  const label = makeSign(0.6, 0.2, [kind + ' STICK'], '#2a1d40');
+  label.position.set(x, 1.45, 19.8);
+  label.rotation.y = Math.PI;
+  scene.add(label);
+  return { kind, g, rack: V(x, 1, 19.8), hand: null };
+}
+const sticksList = [makeStick('BAN', 0xff2030, 1), makeStick('KICK', 0xffd23f, -1)];
+const notice = makeSign(0.8, 0.22, [' '], '#2a1d40');
+notice.visible = false;
+notice.material.depthTest = false;
+notice.renderOrder = 8;
+scene.add(notice);
+let noticeTime = 0;
+function announce(text) { notice.setText([text]); noticeTime = 2; }
+const _tip = V(), _mid = V();
+
+addButton(4.5, 0.7, 21.5, 'UNBAN', 0xffffff, () => {
+  if (!mod.owner) return;
+  targets.forEach(t => { t.bot.gone = false; t.body.visible = dummies.includes(t.bot); });
+  announce('EVERYONE IS BACK');
+});
+
+const oldMod = animateScenery;
+animateScenery = (t, dt) => {
+  oldMod(t, dt);
+  const playing = renderer.xr.isPresenting && introTime <= 0;
+  ventWait -= dt;
+  if (playing && !inFacility && ventWait <= 0) {
+    const vent = vents.find(v => hands.some(h => h.ctrl && h.pos.distanceTo(v.g.position) < 0.5));
+    if (vent) useVent(vent.toZ);
+  }
+
+  for (const stick of sticksList) {
+    if (stick.hand && !(stick.hand.ctrl && stick.hand.pad?.buttons[1]?.pressed)) {   // let go: back to the rack
+      stick.hand.stick = null;
+      stick.hand = null;
+    }
+    for (const h of hands) {
+      const squeeze = !!(h.ctrl && h.pad?.buttons[1]?.pressed);
+      if (!playing || stick.hand || h.stick || !squeeze || h.squeezed) continue;
+      _mid.copy(stick.rack).z -= 0.3;
+      if (h.pos.distanceTo(_mid) > 0.45) continue;
+      if (!mod.owner) { announce('OWNER ONLY'); continue; }
+      stick.hand = h;
+      h.stick = stick;
+      pulse(h, 0.7, 80);
+    }
+    if (!stick.hand) {
+      stick.g.position.copy(stick.rack);
+      stick.g.rotation.set(0, 0, 0);
+      continue;
+    }
+    stick.g.position.copy(stick.hand.pos);
+    stick.g.quaternion.copy(stick.hand.g.quaternion);
+    stick.g.updateMatrixWorld(true);
+    stick.g.localToWorld(_tip.set(0, 0, -0.65));
+    for (const target of targets) {
+      const { bot, body } = target;
+      if (bot.gone || !body.visible) continue;
+      _mid.copy(body.position).y += 0.6;
+      if (_tip.distanceTo(_mid) > 0.45) continue;
+      bot.gone = true;
+      body.visible = false;
+      bot.back = stick.kind === 'KICK' ? t + 10 : Infinity;
+      if (bot === itBot) {                                    // someone else becomes it
+        bot.fur.color.setHex(bot.base);
+        itBot = bots.find(b => !b.gone) || null;
+        if (itBot) itBot.fur.color.setHex(0xe02018);
+      }
+      announce(stick.kind === 'BAN' ? 'BANNED!' : 'KICKED!');
+      pulse(stick.hand, 1, 200);
+      if (audio) fanfare();
+    }
+  }
+  hands.forEach(h => h.squeezed = !!h.pad?.buttons[1]?.pressed);
+
+  for (const { bot, body } of targets) {
+    if (bot.gone && t >= bot.back) {                          // kicked monkeys rejoin
+      bot.gone = false;
+      body.visible = dummies.includes(bot) || (mode === 'tag' && bots.includes(bot)) || (inFacility && hunting && body !== bot);
+    }
+    if (bot.gone) body.visible = false;
+  }
+
+  noticeTime -= dt;
+  notice.visible = noticeTime > 0;
+  if (notice.visible) {
+    camera.getWorldDirection(_tip);
+    notice.position.copy(headPos).addScaledVector(_tip, 1.1);
+    notice.lookAt(headPos);
+  }
 };
 
 /* ================= VR BUTTON ================= */
