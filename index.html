@@ -8,15 +8,11 @@
 body{margin:0;overflow:hidden;font-family:Arial}
 #ui{position:absolute;top:15px;width:100%;text-align:center;color:white;z-index:5}
 button{padding:16px 25px;border:0;border-radius:12px;font-size:20px}
-#loading{
-position:fixed;inset:0;background:#102d1c;
-z-index:10;display:flex;flex-direction:column;
-align-items:center;justify-content:center;color:white;
-}
+#loading{position:fixed;inset:0;background:#102d1c;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white}
 .monkey{font-size:110px;animation:bounce 1s infinite alternate}
-@keyframes bounce{to{transform:translateY(-18px) rotate(5deg)}}
-#bar{width:220px;height:13px;background:#34533e;border-radius:20px;overflow:hidden;margin-top:15px}
-#fill{height:100%;width:0;background:#38d66b;transition:width .4s}
+@keyframes bounce{to{transform:translateY(-18px)}}
+#bar{width:220px;height:13px;background:#34533e;border-radius:20px;overflow:hidden}
+#fill{height:100%;width:0;background:#38d66b}
 </style>
 </head>
 <body>
@@ -31,7 +27,7 @@ align-items:center;justify-content:center;color:white;
 
 <div id="ui">
 <h1>🌴 JUNGLE RUSH</h1>
-<p>Move your arms to explore!</p>
+<p>Touch the floor and push to move!</p>
 <button id="vr">ENTER VR</button>
 </div>
 
@@ -42,7 +38,10 @@ import * as THREE from
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
 
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1000);
+const camera=new THREE.PerspectiveCamera(
+75,innerWidth/innerHeight,.1,1000
+);
+
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.xr.enabled=true;
@@ -50,6 +49,7 @@ document.body.appendChild(renderer.domElement);
 
 const world=new THREE.Group();
 scene.add(world);
+
 scene.add(new THREE.HemisphereLight(0xffffff,0x334422,2));
 
 const ground=new THREE.Mesh(
@@ -61,6 +61,7 @@ world.add(ground);
 
 for(let i=0;i<45;i++){
 const tree=new THREE.Group();
+
 const trunk=new THREE.Mesh(
 new THREE.CylinderGeometry(.25,.4,3),
 new THREE.MeshStandardMaterial({color:0x704020})
@@ -74,17 +75,24 @@ new THREE.MeshStandardMaterial({color:0x075c25})
 );
 leaves.position.y=3.5;
 tree.add(leaves);
-tree.position.set((Math.random()-.5)*35,0,(Math.random()-.5)*35);
+
+tree.position.set(
+(Math.random()-.5)*35,0,
+(Math.random()-.5)*35
+);
 world.add(tree);
 }
 
 const controllers=[];
 const arms=[];
 const previous=[null,null];
-const temp=new THREE.Vector3();
-const velocity=new THREE.Vector3();
-const forward=new THREE.Vector3();
-const right=new THREE.Vector3();
+const touching=[false,false];
+
+const hand=new THREE.Vector3();
+const shoulder=new THREE.Vector3();
+const armDirection=new THREE.Vector3();
+const push=new THREE.Vector3();
+const up=new THREE.Vector3(0,1,0);
 
 for(let i=0;i<2;i++){
 const controller=renderer.xr.getController(i);
@@ -92,7 +100,7 @@ scene.add(controller);
 controllers.push(controller);
 
 const arm=new THREE.Mesh(
-new THREE.CylinderGeometry(.09,.13,.65,12),
+new THREE.CylinderGeometry(.09,.13,1,12),
 new THREE.MeshStandardMaterial({color:0x2196f3})
 );
 scene.add(arm);
@@ -107,44 +115,60 @@ const session=await navigator.xr.requestSession(
 );
 await renderer.xr.setSession(session);
 document.getElementById('ui').style.display='none';
-}catch(e){alert(e.message);}
+}catch(e){
+alert(e.message);
+}
 };
 
 renderer.setAnimationLoop(()=>{
 if(renderer.xr.isPresenting){
-const direction=new THREE.Vector3();
-camera.getWorldDirection(direction);
-direction.y=0;
-direction.normalize();
 
-right.set(direction.z,0,-direction.x);
+camera.updateMatrixWorld(true);
+
+const movement=new THREE.Vector3();
 
 for(let i=0;i<2;i++){
-const hand=new THREE.Vector3();
+
 controllers[i].getWorldPosition(hand);
-arms[i].position.copy(hand);
 
-if(previous[i]){
-temp.subVectors(hand,previous[i]);
+const isTouching=hand.y<0.22;
 
-if(hand.y<1.5){
-const forwardAmount=temp.dot(direction);
-const sideAmount=temp.dot(right);
+if(previous[i] && isTouching && touching[i]){
 
-velocity.addScaledVector(direction,forwardAmount*.45);
-velocity.addScaledVector(right,sideAmount*.15);
-}
+push.subVectors(previous[i],hand);
+push.y=0;
+push.clampLength(0,0.08);
+
+movement.add(push);
 }
 
-if(!previous[i])previous[i]=new THREE.Vector3();
+previous[i] ??= new THREE.Vector3();
 previous[i].copy(hand);
+touching[i]=isTouching;
+
+// Position shoulder relative to headset
+shoulder.set(i===0?-.22:.22,-.25,-.1);
+shoulder.applyQuaternion(camera.quaternion);
+shoulder.add(camera.position);
+
+// Stretch arm between shoulder and hand
+armDirection.subVectors(hand,shoulder);
+const length=armDirection.length();
+
+arms[i].position.copy(shoulder).add(hand).multiplyScalar(.5);
+
+if(length>.001){
+arms[i].quaternion.setFromUnitVectors(
+up,armDirection.normalize()
+);
+arms[i].scale.set(1,length,1);
+}
 }
 
-velocity.y=0;
-velocity.clampLength(0,.035);
-world.position.add(velocity);
-velocity.multiplyScalar(.88);
+world.position.addScaledVector(movement,1.2);
+world.position.y=0;
 }
+
 renderer.render(scene,camera);
 });
 
@@ -152,7 +176,9 @@ let progress=0;
 const loadingTimer=setInterval(()=>{
 progress=Math.min(progress+10,100);
 document.getElementById('fill').style.width=progress+'%';
-document.getElementById('loadingText').textContent='Loading... '+progress+'%';
+document.getElementById('loadingText').textContent=
+'Loading... '+progress+'%';
+
 if(progress>=100){
 clearInterval(loadingTimer);
 setTimeout(()=>{
