@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V6</title>
+<title>Jungle Rush V7</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -26,7 +26,7 @@
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V6</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V7</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -397,7 +397,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V6', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V7', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -968,7 +968,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V6', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V7', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -1509,11 +1509,99 @@ function updateFacility(dt) {
   watch.setText([left ? 'LEFT ' + left : 'WIN']);
 }
 
+/* ================= SOUND (made in code, no files) ================= */
+let audio = null, noiseBuf = null;
+function initAudio() {
+  if (audio) { audio.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = new AC();
+  noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function tone(freq, end, dur, type = 'sine', vol = 0.2, delay = 0) {
+  if (!audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(end, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t + dur);
+}
+function noise(dur, vol, cutoff) {
+  if (!audio) return;
+  const t = audio.currentTime, src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noiseBuf;
+  f.type = 'lowpass'; f.frequency.value = cutoff;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f).connect(g).connect(audio.destination);
+  src.start(t); src.stop(t + dur);
+}
+const roar = () => { tone(130, 45, 1.3, 'sawtooth', 0.3); tone(97, 38, 1.3, 'square', 0.15); noise(1.2, 0.25, 500); };
+const squish = () => { noise(0.25, 0.4, 1400); tone(220, 50, 0.2, 'triangle', 0.25); };
+const screech = () => { tone(900, 1700, 0.18, 'square', 0.08); tone(1600, 700, 0.25, 'square', 0.08, 0.18); };
+const fanfare = () => [523, 659, 784, 1047].forEach((n, i) => tone(n, n, 0.35, 'triangle', 0.2, i * 0.14));
+const thump = () => { tone(70, 35, 0.16, 'sine', 0.5); tone(60, 30, 0.16, 'sine', 0.35, 0.18); };
+
+const oldBleed = bleed;
+bleed = (p, n) => { oldBleed(p, n); squish(); if (hunting) screech(); };
+const oldFacility = enterFacility;
+enterFacility = () => { oldFacility(); roar(); };
+const oldHunt = enterHunt;
+enterHunt = () => { oldHunt(); roar(); };
+
+/* ================= EXTRA EFFECTS ================= */
+// stars and a blood moon for monster mode
+const starPos = new Float32Array(500 * 3);
+for (let i = 0; i < 500; i++) {
+  const a = Math.random() * Math.PI * 2, h = 0.15 + Math.random() * 0.85, r = Math.sqrt(1 - h * h);
+  starPos.set([Math.cos(a) * r * 70, h * 70, Math.sin(a) * r * 70], i * 3);
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, fog: false }));
+const bloodMoon = new THREE.Mesh(SPHERE, glow(0xff3b1f));
+bloodMoon.position.set(14, 26, -45);
+bloodMoon.scale.setScalar(5);
+scene.add(stars, bloodMoon);
+// flashing alarm bars in the facility
+const alarmMat = glow(0xff0000);
+for (const [x, z, w, d] of [[0, -7.95, 15, 0.08], [0, 7.95, 15, 0.08], [-7.95, 0, 0.08, 15], [7.95, 0, 0.08, 15]])
+  mesh(scene, new THREE.BoxGeometry(w, 0.15, d), 0x550000, FX + x, 4.3, z).material = alarmMat;
+
+let beat = 0, growl = 3, wasWinning = false;
+const oldScenery = animateScenery;
+animateScenery = (t, dt) => {
+  oldScenery(t, dt);
+  const night = mode === 'monster';
+  stars.visible = bloodMoon.visible = night && !inFacility;
+  alarmMat.color.setRGB(0.25 + 0.75 * Math.abs(Math.sin(t * 4)), 0, 0);
+  [hunter, ...beasts].forEach((b, i) => {                     // monsters breathe
+    if (b.torso.parent === b.g) b.torso.scale.setScalar(1 + Math.sin(t * 3 + i) * 0.035);
+  });
+  const winning = winTimer > 0;
+  if (winning && !wasWinning) fanfare();
+  wasWinning = winning;
+  if (!night) return;
+  growl -= dt;
+  beat -= dt;
+  const near = Math.hypot(headPos.x - monster.position.x, headPos.z - monster.position.z);
+  if (!inFacility && Math.hypot(headPos.x, headPos.z) >= 6 && Math.abs(headPos.z) <= 14.8) {
+    if (near < 10 && beat <= 0) { thump(); beat = 0.3 + near * 0.08; }        // faster when closer
+    if (near < 12 && growl <= 0) { roar(); growl = 6 + Math.random() * 4; }
+  } else if (inFacility && !hunting && growl <= 0) { roar(); growl = 5 + Math.random() * 3; }
+};
+
 /* ================= VR BUTTON ================= */
 const enter = $('enter');
 let session = null, needsCalibrate = false;
 enter.onclick = async () => {
   if (session) return session.end();
+  initAudio();
   try {
     session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
     session.addEventListener('end', () => { session = null; intro.visible = false; enter.textContent = 'ENTER VR'; rig.position.set(0,0,0); rig.rotation.set(0,0,0); });
