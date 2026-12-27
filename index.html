@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V5</title>
+<title>Jungle Rush V6</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -26,7 +26,7 @@
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V5</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V6</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -397,7 +397,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V5', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V6', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -968,7 +968,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V5', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V6', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -1052,24 +1052,108 @@ const oldModes = updateModes;
 updateModes = dt => { oldModes(dt); tickGore(dt); };
 
 /* ================= MONSTER MODE ================= */
-const monsterSkin = new THREE.MeshLambertMaterial({ color: 0x2b1838 });
+// mottled hide with veins and scars, drawn in code
+const hideCanvas = document.createElement('canvas');
+hideCanvas.width = hideCanvas.height = 256;
+const hide = hideCanvas.getContext('2d');
+hide.fillStyle = '#4a3b45';
+hide.fillRect(0, 0, 256, 256);
+for (let i = 0; i < 900; i++) {
+  hide.fillStyle = ['#2b2029', '#5c4a52', '#3a2b36', '#6a545a'][i % 4];
+  hide.beginPath();
+  hide.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 7, 0, 7);
+  hide.fill();
+}
+for (let i = 0; i < 45; i++) {
+  hide.strokeStyle = i % 3 ? '#1d1219' : '#7a3a40';
+  hide.lineWidth = 1 + Math.random() * 2;
+  let x = Math.random() * 256, y = Math.random() * 256;
+  hide.beginPath(); hide.moveTo(x, y);
+  for (let k = 0; k < 4; k++) { x += Math.random() * 30 - 15; y += Math.random() * 30 - 15; hide.lineTo(x, y); }
+  hide.stroke();
+}
+const hideTex = new THREE.CanvasTexture(hideCanvas);
+hideTex.colorSpace = THREE.SRGBColorSpace;
+const monsterSkin = new THREE.MeshLambertMaterial({ map: hideTex });
+
+// a lumpy sphere, so muscles do not look like smooth balls
+const lumpy = new THREE.SphereGeometry(1, 28, 20);
+const lp = lumpy.attributes.position;
+for (let i = 0; i < lp.count; i++) {
+  const x = lp.getX(i), y = lp.getY(i), z = lp.getZ(i);
+  const k = 1 + 0.07 * Math.sin(x * 7 + y * 3) * Math.sin(y * 8 - z * 5) + 0.04 * Math.sin(z * 13 + x * 9);
+  lp.setXYZ(i, x * k, y * k, z * k);
+}
+lumpy.computeVertexNormals();
+
 function makeBeast() {
   const g = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group();
   torso.position.set(0, 1.15, 0);
   head.position.set(0, 2.15, 0);
-  ball(torso, monsterSkin, 0, 0, 0, 0.6, 0.8, 0.5);
-  ball(head, monsterSkin, 0, 0, -0.05, 0.45);
+  const flesh = (parent, x, y, z, sx, sy, sz) => {
+    const m = new THREE.Mesh(lumpy, monsterSkin);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    parent.add(m);
+    return m;
+  };
+  const spike = (parent, x, y, z, r, len, color = 0xcfc6b0) =>
+    mesh(parent, new THREE.ConeGeometry(r, len, 7), color, x, y, z);
+
+  // chest, ribs, stomach, shoulders, hunched back with spines
+  flesh(torso, 0, 0.22, 0, 0.62, 0.5, 0.45);
+  flesh(torso, 0, -0.3, 0.03, 0.38, 0.48, 0.32);
+  flesh(torso, 0, -0.62, 0.02, 0.4, 0.26, 0.34);
   for (const s of [-1, 1]) {
-    ball(head, glow(0xff2a1a), s * 0.17, 0.09, -0.45, 0.085);                 // eyes
-    mesh(head, new THREE.ConeGeometry(0.1, 0.5, 8), 0xd9d4cc, s * 0.28, 0.5, 0).rotation.z = -s * 0.5;
-    ball(g, monsterSkin, s * 0.25, 0.3, 0, 0.2, 0.4, 0.22);                    // legs
+    flesh(torso, s * 0.24, 0.26, -0.3, 0.27, 0.2, 0.17);
+    flesh(torso, s * 0.5, 0.42, 0, 0.27, 0.25, 0.27);
+    for (let r = 0; r < 3; r++) flesh(torso, s * 0.2, -0.08 - r * 0.14, -0.27, 0.19, 0.035, 0.08).rotation.z = s * 0.3;
   }
-  for (let i = -2; i <= 2; i++) mesh(head, new THREE.ConeGeometry(0.035, 0.13, 6), 0xffffff, i * 0.09, -0.19, -0.43).rotation.x = Math.PI;
+  for (let i = 0; i < 5; i++) spike(torso, 0, 0.55 - i * 0.22, 0.44 - i * 0.025, 0.06, 0.32 - i * 0.03).rotation.x = 1.1;
+
+  // skull, heavy brow, open jaw, rows of teeth, slit eyes, curved horns
+  flesh(head, 0, -0.22, 0.05, 0.22, 0.28, 0.22);                                  // neck
+  flesh(head, 0, 0.08, 0, 0.36, 0.34, 0.38);
+  flesh(head, 0, -0.04, -0.28, 0.25, 0.14, 0.24);                                 // snout
+  flesh(head, 0, -0.3, -0.22, 0.23, 0.08, 0.23);                                  // lower jaw
+  ball(head, 0x160406, 0, -0.17, -0.27, 0.19, 0.09, 0.15);                        // mouth
+  ball(head, 0x8a1f2b, 0, -0.23, -0.34, 0.08, 0.025, 0.14);                       // tongue
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 0.052, z = -0.49 + Math.abs(i) * 0.025, long = Math.abs(i) === 2 ? 1.7 : 1;
+    spike(head, x, -0.13, z, 0.02, 0.09 * long, 0xe6dcc0).rotation.x = Math.PI;
+    spike(head, x, -0.25, z + 0.03, 0.018, 0.075 * long, 0xd8cba8);
+  }
+  for (const s of [-1, 1]) {
+    ball(head, 0x0b0508, s * 0.15, 0.13, -0.31, 0.095, 0.07, 0.06);               // eye socket
+    ball(head, glow(0xffb300), s * 0.15, 0.125, -0.36, 0.05, 0.035, 0.025);
+    ball(head, 0x120000, s * 0.15, 0.125, -0.386, 0.009, 0.032, 0.006);           // slit pupil
+    flesh(head, s * 0.15, 0.22, -0.3, 0.17, 0.06, 0.1).rotation.z = s * 0.4;      // angry brow
+    ball(head, 0x0b0508, s * 0.05, 0.02, -0.51, 0.022, 0.014, 0.014);             // nostril
+    let x = s * 0.22, y = 0.32, z = 0.02;
+    for (let k = 0; k < 3; k++) {                                                 // horn in three bends
+      const tilt = -s * (0.9 - k * 0.45);
+      const h = spike(head, x, y, z, 0.085 - k * 0.025, 0.22, k < 2 ? 0x6e5f4b : 0xcfc6b0);
+      h.rotation.z = tilt;
+      x += -Math.sin(tilt) * 0.14; y += Math.cos(tilt) * 0.14;
+    }
+    // legs: thigh, shin, clawed foot
+    flesh(g, s * 0.24, 0.55, 0.02, 0.19, 0.3, 0.21);
+    flesh(g, s * 0.3, 0.25, 0.08, 0.13, 0.26, 0.13).rotation.x = -0.35;
+    flesh(g, s * 0.31, 0.07, -0.06, 0.15, 0.08, 0.24);
+    for (const t of [-1, 0, 1]) spike(g, s * 0.31 + t * 0.08, 0.05, -0.31, 0.03, 0.14).rotation.x = -Math.PI / 2;
+  }
+
+  // long arms with big hands and claws
   const claws = [-1, 1].map(s => {
     const arm = new THREE.Group();
     arm.position.set(s * 0.65, 1.55, 0);
-    ball(arm, monsterSkin, 0, -0.45, 0, 0.16, 0.55, 0.16);
-    ball(arm, monsterSkin, 0, -1, 0, 0.22);
+    flesh(arm, s * 0.02, -0.22, 0, 0.18, 0.34, 0.18);
+    flesh(arm, s * 0.04, -0.52, 0, 0.11, 0.12, 0.11);                             // elbow
+    flesh(arm, s * 0.05, -0.78, -0.02, 0.15, 0.32, 0.15);
+    flesh(arm, s * 0.05, -1.09, -0.04, 0.17, 0.15, 0.13);
+    spike(arm, s * 0.08, -0.52, 0.14, 0.04, 0.2).rotation.x = 2.0;
+    for (const t of [-1.5, -0.5, 0.5, 1.5])
+      spike(arm, s * 0.05 + t * 0.075, -1.3, -0.09, 0.028, 0.24).rotation.x = Math.PI + 0.35;
     g.add(arm);
     return arm;
   });
@@ -1103,6 +1187,8 @@ startMode = m => {
   oldStart(m);
   if (inFacility) { inFacility = false; respawn(); }
   beasts.forEach(b => b.g.visible = false);
+  prey.forEach(b => b.g.visible = false);
+  setHunter(false);
   resetParts();
   setMood(m === 'monster');
   monster.visible = m === 'monster';
@@ -1110,6 +1196,7 @@ startMode = m => {
   caughtShow = 0; hurt = 0;
   drip.forEach(d => d.visible = false);
   splats.forEach(d => d.visible = false);
+  if (m === 'monster' && Math.random() < 0.5) enterHunt();   // 50/50: you are the monster
 };
 
 function updateMonster(dt) {
@@ -1183,12 +1270,62 @@ const beasts = [0, 1, 2].map(() => {
   b.v = V(); b.grab = V();
   return b;
 });
+const prey = [0xc97b2a, 0x8a4f24, 0x3f7fd0, 0xd8589a, 0x56b04a].map(color => {
+  const g = new THREE.Group(), torso = new THREE.Group(), head = makeMonkeyHead(new THREE.MeshLambertMaterial({ color }));
+  const fur = new THREE.MeshLambertMaterial({ color });
+  torso.position.set(0, 0.45, 0);
+  head.position.set(0, 0.88, 0);
+  ball(torso, fur, 0, 0, 0, 0.23, 0.3, 0.19);
+  ball(torso, 0xf2b98a, 0, -0.03, -0.1, 0.15, 0.2, 0.11);
+  const arms = [-1, 1].map(side => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.27, 0.6, 0);
+    ball(arm, fur, 0, -0.2, 0, 0.07, 0.25, 0.07);
+    ball(arm, 0x4a2c18, 0, -0.44, 0, 0.065);
+    ball(g, fur, side * 0.13, 0.13, 0, 0.09, 0.14, 0.09);       // legs
+    g.add(arm);
+    return arm;
+  });
+  g.add(torso, head);
+  g.visible = false;
+  scene.add(g);
+  const part = (obj, r, offset) => ({ obj, r, offset, parent: obj.parent, home: obj.position.clone(), off: false, v: V() });
+  const b = { g, v: V(), grab: V() };
+  b.parts = [part(arms[0], 0.2, V(0, -0.3, 0)), part(arms[1], 0.2, V(0, -0.3, 0)), part(head, 0.2, V()), part(torso, 0.28, V())];
+  b.parts.forEach(p => p.beast = b);
+  return b;
+});
+let hunting = false;                                             // true when YOU are the monster
+for (const h of hands) {
+  h.talons = new THREE.Group();
+  for (const x of [-0.025, 0, 0.025])
+    mesh(h.talons, new THREE.ConeGeometry(0.012, 0.09, 6), 0xe8e4d8, x, 0, -0.12).rotation.x = -Math.PI / 2;
+  h.talons.visible = false;
+  h.g.add(h.talons);
+}
+function setHunter(on) {
+  hunting = on;
+  hands.forEach(h => h.talons.visible = on);
+  if (on) playerFur.color.setHex(0x2b1838);
+  else playerFur.color.setHex(FURS[look.fur]);
+}
+function enterHunt() {
+  setHunter(true);
+  inFacility = true;
+  resetParts();
+  clearBlood();
+  monster.visible = false;
+  prey.forEach((b, i) => { b.g.position.set(FX - 5 + i * 2.5, 0, -4 - (i % 2) * 2); b.g.rotation.set(0, 0, 0); b.v.set(0, 0, 0); b.g.visible = true; });
+  grace = 2; winTimer = 0;
+  respawn();
+  hands.forEach((h, i) => { handLast[i].subVectors(h.pos, headPos); pulse(h, 1, 300); });
+}
 const handLast = [V(), V()], _rel = V(), _hit = V();
 let winTimer = 0, wins = 0;
 
 function resetParts() {
   hands.forEach(h => h.held = h.grabbed = null);
-  for (const b of beasts) for (const p of b.parts) {
+  for (const b of [...beasts, ...prey]) for (const p of b.parts) {
     p.parent.add(p.obj);
     p.obj.position.copy(p.home);
     p.obj.rotation.set(0, 0, 0);
@@ -1213,6 +1350,8 @@ function enterFacility() {
 function leaveFacility(caught) {
   inFacility = false;
   beasts.forEach(b => b.g.visible = false);
+  prey.forEach(b => b.g.visible = false);
+  setHunter(false);
   resetParts();
   clearBlood();
   monster.visible = true;
@@ -1223,11 +1362,12 @@ function leaveFacility(caught) {
 
 function updateFacility(dt) {
   grace -= dt;
+  const crew = hunting ? prey : beasts;
 
   // GRIP picks up a whole monster. TRIGGER (either hand) pulls off the part that hand is on.
   const nearestPart = (point, filter) => {
     let best = null, bestD = Infinity;
-    for (const b of beasts) {
+    for (const b of crew) {
       b.g.updateMatrixWorld(true);
       for (const p of b.parts) {
         if (!filter(p)) continue;
@@ -1298,7 +1438,7 @@ function updateFacility(dt) {
     }
   });
 
-  for (const b of beasts) {                                  // dropped monsters fall back down
+  for (const b of crew) {                                  // dropped monsters fall back down
     if (holderOf(b)) continue;
     b.g.rotation.z = 0;
     if (b.g.position.y <= 0) { b.g.position.y = 0; b.v.set(0, 0, 0); continue; }
@@ -1309,7 +1449,7 @@ function updateFacility(dt) {
   }
 
   let left = 0;
-  for (const b of beasts) {
+  for (const b of crew) {
     for (const p of b.parts) {                               // loose parts fall to the floor
       if (!p.off || p.obj.position.y <= 0.2 || hands.some(h => h.held === p)) continue;
       p.v.y -= 9.8 * dt;
@@ -1327,10 +1467,25 @@ function updateFacility(dt) {
     const armed = !b.parts[0].off || !b.parts[1].off || !b.parts[2].off;
     _md.set(headPos.x - b.g.position.x, 0, headPos.z - b.g.position.z);
     const dist = _md.length();
+    if (hunting) {
+      if (!held && grace <= 0 && dist > 0.01) {
+        // away from you, leaning back to the middle so they do not get stuck in corners
+        _md.normalize().negate();
+        _md.x -= (b.g.position.x - FX) / 6;
+        _md.z -= b.g.position.z / 6;
+        _md.normalize();
+        const speed = dist < 5 ? 1.5 : 0.6;
+        b.g.position.x = THREE.MathUtils.clamp(b.g.position.x + _md.x * speed * dt, FX - 7.5, FX + 7.5);
+        b.g.position.z = THREE.MathUtils.clamp(b.g.position.z + _md.z * speed * dt, -7.5, 7.5);
+        b.g.rotation.y = Math.atan2(-_md.x, -_md.z);
+      }
+      b.parts.slice(0, 2).forEach((p, n) => { if (!p.off) p.obj.rotation.x = Math.sin(clock * 10 + n * 3) * 0.9; });
+      continue;
+    }
     if (grace <= 0 && armed && !held && dist > 0.3) {
       _md.normalize();
       b.g.position.addScaledVector(_md, 1.5 * dt);
-      for (const o of beasts) {                              // don't stack on each other
+      for (const o of crew) {                              // don't stack on each other
         if (o === b || o.parts[3].off) continue;
         _mp.subVectors(b.g.position, o.g.position).setY(0);
         const d = _mp.length();
@@ -1347,9 +1502,9 @@ function updateFacility(dt) {
 
   if (left === 0) {
     if (winTimer <= 0) { winTimer = 5; wins++; hands.forEach(h => pulse(h, 1, 600)); }
-    else if ((winTimer -= dt) <= 0) { leaveFacility(false); return; }
+    else if ((winTimer -= dt) <= 0) { const wasHunting = hunting; leaveFacility(false); if (wasHunting) startMode('casual'); return; }
   }
-  const rows = left ? ['KILL THE MONSTERS', 'Left: ' + left, 'Grip a monster, trigger to pull off'] : ['YOU WIN!', 'Wins: ' + wins];
+  const rows = left ? [hunting ? 'YOU ARE THE MONSTER' : 'KILL THE MONSTERS', 'Left: ' + left, 'Grip to hold, trigger to pull off'] : ['YOU WIN!', 'Wins: ' + wins];
   facilitySign.setText(rows);
   watch.setText([left ? 'LEFT ' + left : 'WIN']);
 }
