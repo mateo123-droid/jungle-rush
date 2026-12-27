@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V10</title>
+<title>Jungle Rush V11</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -20,13 +20,14 @@
   #tag{margin-top:12px;font-weight:900;color:#ffd23f;letter-spacing:2px}
   #enter{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:6;font-size:22px;font-weight:800;padding:14px 34px;border:0;border-radius:40px;background:#ffd23f;color:#3b2408;display:none;white-space:nowrap}
   #help{position:fixed;top:10px;left:10px;right:10px;z-index:4;font-size:13px;background:#0007;padding:8px 12px;border-radius:10px;text-align:center}
+  #room{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:6;width:250px;text-align:center;font-size:15px;font-weight:800;padding:9px;border-radius:20px;border:2px solid #ffd23f;background:#000a;color:#fff;text-transform:uppercase;display:none}
   #err{position:fixed;left:8px;right:8px;top:60px;z-index:9;background:#a11;padding:10px;border-radius:8px;display:none;font-size:13px}
 </style>
 </head>
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V10</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V11</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -60,8 +61,9 @@
   <div id="tag">RUN &bull; CLIMB &bull; EXPLORE</div>
 </div>
 
-<div id="help">Trigger, A/X and B/Y move your fingers. Push off the floor with your hands. Right stick turns. Click the right stick to reset height.</div>
+<div id="help">Trigger, A/X and B/Y move your fingers. Push off the floor with your hands. Right stick turns. Click the right stick to reset height. To play online, type the same room code as your friends, or slap a room button in the treehouse.</div>
 <div id="err"></div>
+<input id="room" maxlength="12" placeholder="ROOM CODE (blank = offline)" autocomplete="off">
 <button id="enter">ENTER VR</button>
 
 <script>
@@ -413,7 +415,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V10', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V11', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -589,7 +591,7 @@ addMirror(5.7, 1.1, -20, -Math.PI / 2, 2.6, 2.2);      // gamemode room
 
 /* ================= HANDS AND ARMS ================= */
 const RINGS = 24, SIDES = 16;
-function makeArm() {
+function makeArm(fur = playerFur) {
   const geo = new THREE.BufferGeometry();
   const count = (RINGS + 1) * (SIDES + 1);
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
@@ -600,7 +602,7 @@ function makeArm() {
     index.push(a, b, c, b, d, c);
   }
   geo.setIndex(index);
-  const m = new THREE.Mesh(geo, playerFur);
+  const m = new THREE.Mesh(geo, fur);
   m.frustumCulled = false;
   scene.add(m);
   return m;
@@ -633,10 +635,10 @@ function makeSegment(parent, len, r) {
   m.rotation.x = Math.PI / 2;
   return m;
 }
-function makeHand(side) {             // side: -1 left, +1 right
+function makeHand(side, fur = playerFur) {   // side: -1 left, +1 right
   const g = new THREE.Group();
   ball(g, 0x4a2c18, 0, 0, 0, 0.033, 0.058, 0.06);
-  ball(g, playerFur, side * 0.008, 0, 0.035, 0.04, 0.05, 0.045);
+  ball(g, fur, side * 0.008, 0, 0.035, 0.04, 0.05, 0.045);
   const fingers = [[0, 0.028, -0.042, 0], [0, -0.028, -0.042, 0], [-side * 0.008, 0.045, 0, 0.9]].map(([x, y, z, tilt]) => {
     const base = new THREE.Group();
     base.position.set(x, y, z);
@@ -734,7 +736,7 @@ function updateModes(dt) {
       }
     }
   }
-  if (mode === 'tag') {
+  if (mode === 'tag' && !netGame()) {
     clock += dt;
     tagCooldown -= dt;
     for (const b of bots) {
@@ -771,13 +773,13 @@ function updateModes(dt) {
     }
   }
   const t = clock.toFixed(1) + 's';
-  const rows =
-    mode === 'tag' ? ['TAG', youAreIt ? "YOU'RE IT!" : 'RUN!', 'Tags: ' + tags] :
+  const rows = netRows() ||
+   (mode === 'tag' ? ['TAG', youAreIt ? "YOU'RE IT!" : 'RUN!', 'Tags: ' + tags] :
     mode === 'banana' ? ['BANANA HUNT', got + ' / ' + bananas.length + '   ' + t, best === null ? 'Find them all' : 'Best: ' + best.toFixed(1) + 's'] :
-    ['CASUAL', 'Explore the jungle'];
+    ['CASUAL', 'Explore the jungle']);
   board.setText(rows);
   lobbyBoard.setText(rows);
-  watch.setText([mode === 'tag' ? (youAreIt ? 'IT!' : 'RUN') : mode === 'banana' ? got + '/' + bananas.length : 'CASUAL']);
+  watch.setText([mode === 'tag' || mode === 'infect' ? (youAreIt ? 'IT!' : 'RUN') : mode === 'banana' ? got + '/' + bananas.length : 'CASUAL']);
 }
 
 /* ================= MOVEMENT ================= */
@@ -908,7 +910,7 @@ function move(dt) {
     history.forEach(v => velocity.add(v));
     velocity.divideScalar(history.length);
     if (velocity.length() > 1.2) velocity.multiplyScalar(JUMP_BOOST * (mod.speed ? 1.5 : 1));
-    velocity.clampLength(0, MAX_SPEED * (mod.speed ? 1.8 : 1));
+    velocity.clampLength(0, MAX_SPEED * (mod.speed ? 1.8 : 1) * (netGame() && youAreIt ? 1.12 : 1));
     history = [];
   }
   wasPlanted = planted > 0;
@@ -986,7 +988,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V10', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V11', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -1426,7 +1428,14 @@ function updateFacility(dt) {
       if (h.held || h.grabbed) pulse(h, 0.5, 60);
     }
     h.gripped = gripping;
+    h.vel.subVectors(_rel, handLast[i]).divideScalar(dt).clampLength(0, 7);
     handLast[i].copy(_rel);
+
+    h.punchWait -= dt;                                       // a fast swing is a hit
+    if (grace <= 0 && h.ctrl && !gripping && !h.stick && h.punchWait <= 0 && h.vel.length() > 2) {
+      const p = nearestPart(h.pos, p => !p.off && !p.beast.parts[3].off && !holderOf(p.beast));
+      if (p) punch(p.beast, h);
+    }
 
     if (h.grabbed) {                                         // carry the monster
       const g = h.grabbed.g;
@@ -1444,8 +1453,8 @@ function updateFacility(dt) {
         if (torsoLocked) pulse(h, 0.2, 40);                  // arms and head have to go first
         else {
           p.off = true;
-          p.v.set(0, 1.5, 0);
           scene.attach(p.obj);
+          tearOff(p, h);
           if (gripping && !h.grabbed) h.held = p;
           if (p === p.beast.parts[3]) hands.forEach(o => { if (o.grabbed === p.beast) o.grabbed = null; });
           bleed(h.pos, 30);
@@ -1482,14 +1491,10 @@ function updateFacility(dt) {
 
   let left = 0;
   for (const b of crew) {
-    for (const p of b.parts) {                               // loose parts fall to the floor
-      if (!p.off || p.obj.position.y <= 0.2 || hands.some(h => h.held === p)) continue;
-      p.v.y -= 9.8 * dt;
-      p.obj.position.addScaledVector(p.v, dt);
-      p.obj.position.x = THREE.MathUtils.clamp(p.obj.position.x, FX - 7.5, FX + 7.5);
-      p.obj.position.z = THREE.MathUtils.clamp(p.obj.position.z, -7.5, 7.5);
-      p.obj.rotation.x += dt * 5;
-      if (p.obj.position.y < 0.2) p.obj.position.y = 0.2;
+    for (const p of b.parts) {                               // loose parts fly, bounce and roll
+      if (!p.off) continue;
+      if (hands.some(h => h.held === p)) p.rest = false;
+      else flyPart(p, dt * slowRate());
     }
     const dead = b.parts[3].off || !!b.gone;
     b.g.visible = !dead;
@@ -1499,6 +1504,15 @@ function updateFacility(dt) {
     const armed = !b.parts[0].off || !b.parts[1].off || !b.parts[2].off;
     _md.set(headPos.x - b.g.position.x, 0, headPos.z - b.g.position.z);
     const dist = _md.length();
+    if (b.stagger > 0 && !held) {                            // reeling from a hit
+      b.stagger -= dt;
+      b.g.position.addScaledVector(b.knock, dt);
+      b.knock.multiplyScalar(Math.exp(-5 * dt));
+      b.g.position.x = THREE.MathUtils.clamp(b.g.position.x, FX - 7.3, FX + 7.3);
+      b.g.position.z = THREE.MathUtils.clamp(b.g.position.z, -7.3, 7.3);
+      b.g.rotation.z = Math.sin(clock * 35) * 0.35 * Math.max(0, b.stagger);
+      continue;
+    }
     if (hunting) {
       if (!held && grace <= 0 && dist > 0.01) {
         // away from you, leaning back to the middle so they do not get stuck in corners
@@ -1533,7 +1547,7 @@ function updateFacility(dt) {
   clock += dt;
 
   if (left === 0) {
-    if (winTimer <= 0) { winTimer = 5; wins++; hands.forEach(h => pulse(h, 1, 600)); }
+    if (winTimer <= 0) { winTimer = 5; wins++; slowTime = 1.6; hands.forEach(h => pulse(h, 1, 600)); }
     else if ((winTimer -= dt) <= 0) { const wasHunting = hunting; leaveFacility(false); if (wasHunting) startMode('casual'); return; }
   }
   const rows = left ? [hunting ? 'YOU ARE THE MONSTER' : 'KILL THE MONSTERS', 'Left: ' + left, 'Grip with both hands and pull apart!'] : ['YOU WIN!', 'Wins: ' + wins];
@@ -1662,8 +1676,10 @@ function splitTorso(b, handA, handB) {
     h.grabbed = h.spread = null;
     h.half = half;
     pulse(h, 1, 250);
+    b.stagger = 0;
   });
   bleed(centre, 90);
+  crack(); shock(centre);
 }
 const oldReset = resetParts;
 resetParts = () => {
@@ -1678,13 +1694,24 @@ function updateHalves(dt) {
   for (const b of [...beasts, ...prey]) for (const half of b.halves) {
     if (!half.g.visible) continue;
     const hand = hands.find(h => h.half === half);
-    if (hand && hand.gripped) { half.g.position.copy(hand.pos); continue; }
+    if (hand && hand.gripped) {                  // remember the swing, so you can throw it
+      half.v.subVectors(hand.pos, half.g.position).divideScalar(dt).clampLength(0, 6);
+      half.g.position.copy(hand.pos);
+      continue;
+    }
     if (hand) hand.half = null;
-    if (half.g.position.y <= 0.15) continue;
-    half.v.y -= 9.8 * dt;
-    half.g.position.addScaledVector(half.v, dt);
-    half.g.rotation.z += half.side * dt * 3;
-    if (half.g.position.y < 0.15) half.g.position.y = 0.15;
+    if (half.g.position.y <= 0.15 && half.v.lengthSq() < 0.01) continue;
+    const t = dt * slowRate();
+    half.v.y -= 9.8 * t;
+    half.g.position.addScaledVector(half.v, t);
+    half.g.position.x = THREE.MathUtils.clamp(half.g.position.x, FX - 7.5, FX + 7.5);
+    half.g.position.z = THREE.MathUtils.clamp(half.g.position.z, -7.5, 7.5);
+    half.g.rotation.z += half.side * t * 3;
+    if (half.g.position.y < 0.15) {
+      half.g.position.y = 0.15;
+      if (half.v.y < -1.5) { thud(); half.v.set(half.v.x * 0.5, -half.v.y * 0.25, half.v.z * 0.5); }
+      else half.v.set(0, 0, 0);
+    }
   }
 }
 
@@ -2010,12 +2037,427 @@ animateScenery = (t, dt) => {
   }
 };
 
+/* ================= HEAVIER COMBAT ================= */
+let slowTime = 0, thudWait = 0;
+const slowRate = () => slowTime > 0 ? 0.3 : 1;
+const crack = () => { noise(0.07, 0.55, 4500); tone(190, 55, 0.09, 'square', 0.22); };
+const thud = () => { if (thudWait > 0) return; thudWait = 0.08; noise(0.12, 0.3, 600); tone(95, 40, 0.13, 'sine', 0.35); };
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 28),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+ring.visible = false;
+scene.add(ring);
+let ringTime = 0;
+function shock(point) { ring.position.copy(point); ring.lookAt(headPos); ringTime = 0.22; }
+for (const h of hands) { h.vel = V(); h.punchWait = 0; }
+for (const b of [...beasts, ...prey]) { b.stagger = 0; b.knock = V(); b.parts.forEach(p => { p.spin = V(); p.rest = false; }); }
+
+function punch(b, h) {
+  const force = Math.min(h.vel.length(), 6);
+  b.stagger = 0.25 + force * 0.07;
+  b.knock.copy(h.vel).setY(0).setLength(force * 0.9);
+  h.punchWait = 0.4;
+  pulse(h, 1, 90);
+  thud(); crack();
+  shock(h.pos);
+  bleed(h.pos, Math.round(force));
+}
+function tearOff(p, h) {
+  p.v.copy(h.vel).multiplyScalar(1.1);
+  p.v.x += Math.random() * 2 - 1;
+  p.v.y += 2.2;
+  p.v.z += Math.random() * 2 - 1;
+  p.spin.set(Math.random() * 16 - 8, Math.random() * 10 - 5, Math.random() * 16 - 8);
+  p.rest = false;
+  p.beast.stagger = 0.6;
+  p.beast.knock.subVectors(p.beast.g.position, headPos).setY(0).setLength(2.5);
+  crack(); shock(h.pos);
+}
+function flyPart(p, dt) {
+  if (p.rest) return;
+  const pos = p.obj.position;
+  p.v.y -= 9.8 * dt;
+  pos.addScaledVector(p.v, dt);
+  p.obj.rotation.x += p.spin.x * dt;
+  p.obj.rotation.y += p.spin.y * dt;
+  p.obj.rotation.z += p.spin.z * dt;
+  if (Math.abs(pos.x - FX) > 7.5) { pos.x = FX + Math.sign(pos.x - FX) * 7.5; p.v.x *= -0.5; }
+  if (Math.abs(pos.z) > 7.5) { pos.z = Math.sign(pos.z) * 7.5; p.v.z *= -0.5; }
+  if (pos.y > 0.2) return;
+  pos.y = 0.2;
+  if (p.v.y < -1.5) {                                     // bounce
+    p.v.set(p.v.x * 0.6, -p.v.y * 0.3, p.v.z * 0.6);
+    p.spin.multiplyScalar(0.5);
+    thud();
+  } else { p.v.set(0, 0, 0); p.spin.set(0, 0, 0); p.rest = true; }
+}
+const combatReset = resetParts;
+resetParts = () => {
+  combatReset();
+  slowTime = 0;
+  for (const b of [...beasts, ...prey]) { b.stagger = 0; b.parts.forEach(p => { p.rest = false; p.v.set(0, 0, 0); p.spin.set(0, 0, 0); }); }
+};
+const combatEffects = animateScenery;
+animateScenery = (t, dt) => {
+  combatEffects(t, dt);
+  slowTime -= dt;
+  thudWait -= dt;
+  ringTime -= dt;
+  ring.visible = ringTime > 0;
+  if (ring.visible) {
+    ring.scale.setScalar(0.08 + (0.22 - ringTime) * 1.8);
+    ring.material.opacity = ringTime / 0.22;
+  }
+};
+
+/* ================= MULTIPLAYER ================= */
+// Free peer-to-peer play through PeerJS. The first monkey in a room is the host.
+// There is no voice or text chat, and everyone gets a random name.
+const PEER_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/+esm';
+const NET_PREFIX = 'mateo123-jungle-rush-v11-';
+const MAX_PLAYERS = 10;
+const SHARED = ['casual', 'tag', 'infect'];          // modes the whole room plays together
+const myName = 'Monkey ' + Math.floor(10 + Math.random() * 90);
+let myUid = Math.random().toString(36).slice(2);
+try { myUid = localStorage.getItem('jungleRushUid') || myUid; localStorage.setItem('jungleRushUid', myUid); } catch (e) {}
+
+const net = { peer: null, room: null, id: null, host: false, up: null, conns: new Map(), banned: new Set(),
+              gen: 0, status: 'OFFLINE', sendWait: 0, players: {} };
+const game = { mode: 'casual', it: [], cooldown: 0, restart: 0 };
+const remotes = new Map();
+let sharedMode = 'casual', askWait = 0, wasIt = false, wasNet = false;
+
+const cleanCode = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+const playingIds = () => Object.keys(net.players).filter(id => net.players[id].play && !net.players[id].away);
+function netGame() { return !!net.id && (mode === 'tag' || mode === 'infect') && playingIds().length > 1; }
+function netRows() {
+  if (mode === 'infect' && !netGame()) return ['INFECTION', 'Waiting for players...'];
+  if (!netGame()) return null;
+  const left = playingIds().length - game.it.length;
+  return mode === 'tag'
+    ? ['ONLINE TAG', youAreIt ? "YOU'RE IT!" : 'RUN!', playingIds().length + ' monkeys']
+    : ['INFECTION', youAreIt ? 'INFECT THEM!' : 'DO NOT GET TOUCHED!', left ? 'Safe: ' + left : 'ALL INFECTED!'];
+}
+
+function setStatus(text) {
+  net.status = text;
+  onlineSign.setText(['ONLINE', text, 'You are ' + myName]);
+}
+function dropNetwork() {
+  net.gen++;
+  if (net.peer) net.peer.destroy();
+  net.peer = net.up = net.id = null;
+  net.host = false;
+  net.conns.clear();
+  net.players = {};
+  game.it = [];
+}
+function leaveRoom(text = 'OFFLINE') {
+  dropNetwork();
+  net.room = null;
+  if (mode === 'infect') startMode('casual');
+  setStatus(text);
+}
+function joinRoom(code) {
+  dropNetwork();
+  net.room = code;
+  $('room').value = code;
+  connect(true);
+}
+function retry(gen) {
+  if (gen !== net.gen) return;
+  dropNetwork();
+  setStatus('RECONNECTING ' + net.room);
+  const next = net.gen;
+  setTimeout(() => { if (next === net.gen && net.room) connect(true); }, 800 + Math.random() * 2000);
+}
+async function connect(tryHost) {
+  const gen = net.gen, room = net.room;
+  setStatus('JOINING ' + room);
+  let Peer;
+  try { Peer = (await import(PEER_URL)).Peer; }
+  catch (e) { if (gen === net.gen) setStatus('NO CONNECTION'); net.room = null; return; }
+  if (gen !== net.gen) return;
+  const peer = net.peer = tryHost ? new Peer(NET_PREFIX + room) : new Peer();
+  const timeout = setTimeout(() => { if (gen === net.gen && !net.id) retry(gen); }, 12000);
+  peer.on('error', e => {
+    if (gen !== net.gen) return;
+    clearTimeout(timeout);
+    if (tryHost && e.type === 'unavailable-id') {      // someone is already hosting: join them
+      peer.destroy();
+      connect(false);
+    } else if (!net.id || e.type === 'network' || e.type === 'server-error') retry(gen);
+  });
+  peer.on('open', id => {
+    if (gen !== net.gen) return;
+    if (tryHost) {
+      clearTimeout(timeout);
+      net.host = true;
+      net.id = 'host';
+      game.mode = sharedMode = SHARED.includes(mode) ? mode : 'casual';
+      game.it = [];
+      setStatus('ROOM ' + room + ' (host)');
+      return;
+    }
+    const up = net.up = peer.connect(NET_PREFIX + room, { reliable: true, metadata: { uid: myUid } });
+    up.on('open', () => { if (gen !== net.gen) return; clearTimeout(timeout); net.id = id; setStatus('ROOM ' + room); });
+    up.on('data', d => { if (gen === net.gen) fromHost(d); });
+    up.on('close', () => retry(gen));
+  });
+  peer.on('connection', c => { if (gen === net.gen && net.host) accept(c); else c.close(); });
+}
+
+/* ---- what gets sent ---- */
+const _rq = new THREE.Quaternion(), _rp = V();
+function myState() {
+  const play = renderer.xr.isPresenting && introTime <= 0 && hands.every(h => h.ctrl);
+  const pose = [];
+  const add = (p, q) => pose.push(p.x, p.y, p.z, q.x, q.y, q.z, q.w);
+  if (play) {
+    camera.getWorldQuaternion(_rq);
+    add(headPos, _rq);
+    hands.forEach(h => add(h.pos, h.g.quaternion));
+  }
+  return { play, pose, away: !SHARED.includes(mode), name: myName, look: [look.fur, look.hat, look.face] };
+}
+function checkState(s) {                                // never trust what arrives
+  if (!s || !Array.isArray(s.look) || !Array.isArray(s.pose)) return null;
+  const play = !!s.play && s.pose.length === 21 && s.pose.every(Number.isFinite);
+  const int = (v, n) => Number.isInteger(v) && v >= 0 ? v % n : 0;
+  return {
+    play, pose: play ? s.pose : [], away: !!s.away,
+    name: /^Monkey \d\d$/.test(s.name) ? s.name : 'Monkey',
+    look: [int(s.look[0], FURS.length), int(s.look[1], HAT_NAMES.length), int(s.look[2], FACE_NAMES.length)]
+  };
+}
+function accept(c) {
+  c.on('open', () => {
+    const uid = c.metadata?.uid;
+    const refuse = net.banned.has(uid) ? 'BANNED' : net.conns.size >= MAX_PLAYERS - 1 ? 'ROOM FULL' : null;
+    if (refuse) { c.send({ t: 'no', why: refuse }); setTimeout(() => c.close(), 500); return; }
+    net.conns.set(c.peer, { c, uid, seen: performance.now() });
+  });
+  c.on('data', d => {
+    const who = net.conns.get(c.peer);
+    if (!who || !d) return;
+    if (d.t === 's') {
+      const s = checkState(d.s);
+      if (s) { net.players[c.peer] = s; who.seen = performance.now(); }
+    } else if (d.t === 'mode' && SHARED.includes(d.m)) setShared(d.m);
+  });
+  c.on('close', () => { net.conns.delete(c.peer); delete net.players[c.peer]; });
+}
+function fromHost(d) {
+  if (!d) return;
+  if (d.t === 'no') return leaveRoom(d.why === 'BANNED' || d.why === 'KICKED' || d.why === 'ROOM FULL' ? d.why : 'OFFLINE');
+  if (d.t !== 'w' || !d.players || !d.game) return;
+  const players = {};
+  for (const id in d.players) { const s = checkState(d.players[id]); if (s) players[id] = s; }
+  net.players = players;
+  if (SHARED.includes(d.game.mode)) game.mode = d.game.mode;
+  game.it = Array.isArray(d.game.it) ? d.game.it : [];
+}
+
+/* ---- shared modes (the host decides) ---- */
+function setShared(m) {
+  game.mode = m;
+  game.it = [];
+  game.cooldown = 3;
+  game.restart = 0;
+}
+const near = (p, i, x, y, z) => Math.hypot(p[i] - x, p[i + 1] - y, p[i + 2] - z) < 0.45;
+function hostTag(dt) {
+  if (game.mode === 'casual') { game.it = []; return; }
+  const ids = playingIds();
+  game.it = game.it.filter(id => ids.includes(id));
+  if (ids.length < 2) { game.it = []; return; }
+  game.cooldown -= dt;
+  const safe = ids.filter(id => !game.it.includes(id));
+  if (!game.it.length) {
+    game.it = [ids[Math.floor(Math.random() * ids.length)]];
+    game.cooldown = 3;
+    return;
+  }
+  if (!safe.length) {                                   // infection: everyone got caught
+    if (game.restart <= 0) game.restart = 5;
+    else if ((game.restart -= dt) <= 0) { game.it = []; game.restart = 0; }
+    return;
+  }
+  game.restart = 0;
+  if (game.cooldown > 0) return;
+  for (const a of game.it) for (const b of safe) {
+    const h = net.players[a].pose, o = net.players[b].pose;
+    const hit = [7, 14].some(i => near(h, i, o[0], o[1], o[2]) || near(h, i, o[0], o[1] - 0.4, o[2]));
+    if (!hit) continue;
+    if (game.mode === 'tag') game.it = [b];
+    else game.it.push(b);
+    game.cooldown = game.mode === 'tag' ? 3 : 1.5;
+    return;
+  }
+}
+
+const soloStart = startMode;
+startMode = m => {
+  if (m === 'infect' && !net.room) { announce('PICK AN ONLINE ROOM FIRST'); return; }
+  if (net.id && SHARED.includes(m)) {
+    sharedMode = m;
+    askWait = 1.5;
+    if (net.host) setShared(m);
+    else net.up.send({ t: 'mode', m });
+  }
+  soloStart(m);
+};
+
+/* ---- other monkeys ---- */
+function makeAvatar() {
+  const fur = new THREE.MeshLambertMaterial({ color: FURS[0] });
+  const head = makeMonkeyHead(fur), lids = faces[faces.length - 1];
+  const extra = new THREE.Group();
+  head.add(extra);
+  const body = new THREE.Group();
+  ball(body, fur, 0, 0, 0, 0.19, 0.25, 0.15);
+  ball(body, 0xf2b98a, 0, -0.02, -0.08, 0.12, 0.17, 0.09);
+  scene.add(head, body);
+  const limbs = [-1, 1].map(side => ({ side, ...makeHand(side, fur), arm: makeArm(fur), pos: V(), q: new THREE.Quaternion() }));
+  const tag = makeSign(0.5, 0.13, [' '], '#10331c');
+  scene.add(tag);
+  return { fur, head, body, extra, limbs, tag, lids, lookKey: '', fresh: true };
+}
+function removeAvatar(id) {
+  const a = remotes.get(id);
+  scene.remove(a.head, a.body, a.tag);
+  a.limbs.forEach(l => { scene.remove(l.g, l.arm); l.arm.geometry.dispose(); });
+  faces.splice(faces.indexOf(a.lids), 1);
+  remotes.delete(id);
+}
+const _rf = V(), _rr = V(), _rs = V(), _re = V(), _rw = V();
+function drawAvatar(a, s, it, dt) {
+  const show = s.play;
+  [a.head, a.body, a.tag, ...a.limbs.flatMap(l => [l.g, l.arm])].forEach(o => o.visible = show);
+  if (!show) { a.fresh = true; return; }
+  const k = a.fresh ? 1 : 1 - Math.exp(-18 * dt);
+  a.fresh = false;
+  const p = s.pose;
+  a.head.position.lerp(_rp.set(p[0], p[1], p[2]), k);
+  a.head.quaternion.slerp(_rq.set(p[3], p[4], p[5], p[6]).normalize(), k);
+  _rf.set(0, 0, -1).applyQuaternion(a.head.quaternion).setY(0);
+  if (_rf.lengthSq() < 0.01) _rf.set(0, 0, -1);
+  _rf.normalize();
+  _rr.crossVectors(_rf, UP);
+  a.body.position.copy(a.head.position).addScaledVector(_rf, -0.11);
+  a.body.position.y -= 0.43;
+  a.body.rotation.y = Math.atan2(-_rf.x, -_rf.z);
+  a.limbs.forEach((l, n) => {
+    const i = 7 + n * 7;
+    l.g.position.lerp(_rp.set(p[i], p[i + 1], p[i + 2]), k);
+    l.g.quaternion.slerp(_rq.set(p[i + 3], p[i + 4], p[i + 5], p[i + 6]).normalize(), k);
+    _rs.copy(a.head.position).addScaledVector(_rr, l.side * 0.19).addScaledVector(_rf, -0.08);
+    _rs.y -= 0.23;
+    _rw.set(0, 0, 0.055).applyQuaternion(l.g.quaternion).add(l.g.position);
+    _re.addVectors(_rs, _rw).multiplyScalar(0.5).addScaledVector(_rr, l.side * 0.1);
+    _re.y -= 0.08;
+    shapeArm(l.arm, _rs, _re, _rw, _rr);
+  });
+  const key = s.look.join();
+  if (key !== a.lookKey) {
+    a.lookKey = key;
+    a.extra.clear();
+    a.extra.add(makeHat(s.look[1]), makeFace(s.look[2]));
+  }
+  a.fur.color.setHex(it ? 0xe02018 : FURS[s.look[0]]);
+  a.tag.setText([it ? s.name + ' (IT)' : s.name]);
+  a.tag.position.copy(a.head.position).y += 0.42;
+  a.tag.lookAt(headPos.x, headPos.y, headPos.z);
+}
+
+/* ---- owner sticks on real players (only the host can, so it cannot be faked) ---- */
+const _st = V();
+function modPlayers() {
+  if (!mod.owner) return;
+  for (const stick of sticksList) {
+    if (!stick.hand) continue;
+    stick.g.updateMatrixWorld(true);
+    stick.g.localToWorld(_st.set(0, 0, -0.65));
+    for (const [id, a] of remotes) {
+      if (!a.head.visible || _st.distanceTo(a.head.position) > 0.45) continue;
+      if (!net.host) { announce('HOST ONLY: JOIN THE ROOM FIRST'); continue; }
+      const who = net.conns.get(id);
+      if (!who) continue;
+      const ban = stick.kind === 'BAN';
+      if (ban) net.banned.add(who.uid);
+      who.c.send({ t: 'no', why: ban ? 'BANNED' : 'KICKED' });
+      setTimeout(() => who.c.close(), 500);
+      net.conns.delete(id);
+      delete net.players[id];
+      announce(ban ? 'BANNED!' : 'KICKED!');
+      pulse(stick.hand, 1, 200);
+    }
+  }
+}
+
+function netTick(dt) {
+  askWait -= dt;
+  net.sendWait -= dt;
+  const send = net.id && net.sendWait <= 0;
+  if (send) net.sendWait = 1 / 15;
+
+  if (net.id) {
+    if (net.host) {
+      net.players.host = myState();
+      for (const [id, who] of net.conns) if (performance.now() - who.seen > 5000 && net.players[id]) net.players[id].play = false;
+      hostTag(dt);
+      if (send) {
+        const msg = { t: 'w', players: net.players, game: { mode: game.mode, it: game.it } };
+        for (const { c } of net.conns.values()) if (c.open) c.send(msg);
+      }
+    } else {
+      if (send && net.up.open) net.up.send({ t: 's', s: myState() });
+      if (net.players[net.id]) net.players[net.id].away = !SHARED.includes(mode);
+    }
+    // follow the room's mode, unless you are off playing monster or bananas
+    if (askWait <= 0 && SHARED.includes(mode) && mode !== game.mode) { sharedMode = game.mode; soloStart(game.mode); }
+  }
+
+  for (const id of remotes.keys()) if (!net.players[id] || id === net.id) removeAvatar(id);
+  for (const id in net.players) {
+    if (id === net.id) continue;
+    if (!remotes.has(id)) remotes.set(id, makeAvatar());
+    drawAvatar(remotes.get(id), net.players[id], netGame() && game.it.includes(id), dt);
+  }
+  if (net.id) modPlayers();
+
+  const online = netGame();
+  if (online) {
+    youAreIt = game.it.includes(net.id);
+    if (youAreIt && !wasIt) { hands.forEach(h => pulse(h, 1, 300)); screech(); }
+  } else if (wasNet) { youAreIt = false; tagCooldown = 3; }
+  if (mode === 'tag') bots.forEach(b => b.visible = !online && !b.gone);
+  if (!hunting) playerFur.color.setHex(online && youAreIt ? 0xe02018 : FURS[look.fur]);
+  wasIt = online && youAreIt;
+  wasNet = online;
+}
+const soloScenery = animateScenery;
+animateScenery = (t, dt) => { soloScenery(t, dt); netTick(dt); };
+
+/* ---- room buttons in the treehouse ---- */
+const onlineSign = makeSign(2.4, 0.9, ['ONLINE']);
+onlineSign.position.set(4.7, 2.1, 0);
+onlineSign.rotation.y = -Math.PI / 2;
+scene.add(onlineSign);
+['JUNGLE', 'BANANA', 'MANGO'].forEach((code, i) =>
+  addButton(4, 0.7, -2.1 + i * 1.4, code, 0x21d4fd, () => { if (net.room !== code) joinRoom(code); }));
+addButton(4, 0.7, 2.1, 'OFFLINE', 0x8b9088, () => leaveRoom());
+addButton(0, 0.7, -18.5, 'INFECT', 0x7cfc00, () => startMode('infect'));
+setStatus('OFFLINE');
+$('room').value = cleanCode(new URLSearchParams(location.search).get('room'));
+
 /* ================= VR BUTTON ================= */
 const enter = $('enter');
 let session = null, needsCalibrate = false;
 enter.onclick = async () => {
   if (session) return session.end();
   initAudio();
+  const code = cleanCode($('room').value);
+  if (code && code !== net.room) joinRoom(code);
   try {
     session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
     session.addEventListener('end', () => { session = null; intro.visible = false; enter.textContent = 'ENTER VR'; rig.position.set(0,0,0); rig.rotation.set(0,0,0); });
@@ -2081,6 +2523,7 @@ function showGame() {
   $('loading').style.opacity = 0;
   setTimeout(() => $('loading').remove(), 700);
   enter.style.display = 'block';
+  $('room').style.display = 'block';
   if (!navigator.xr) { enter.textContent = 'Preview only (open on Quest)'; enter.disabled = true; }
   else navigator.xr.isSessionSupported('immersive-vr').then(ok => {
     if (!ok) { enter.textContent = 'Preview only (open on Quest)'; enter.disabled = true; }
