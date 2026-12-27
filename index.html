@@ -6,11 +6,19 @@
 <title>Jungle Rush VR</title>
 <style>
 body{margin:0;overflow:hidden}
-#ui{position:absolute;top:15px;width:100%;text-align:center;color:white;font-family:Arial;z-index:5}
-button{padding:16px 25px;border:0;border-radius:12px;font-size:20px}
+#ui{
+position:absolute;top:15px;width:100%;
+text-align:center;color:white;
+font-family:Arial;z-index:5
+}
+button{
+padding:16px 25px;border:0;
+border-radius:12px;font-size:20px
+}
 </style>
 </head>
 <body>
+
 <div id="ui">
 <h1>🌴 JUNGLE RUSH</h1>
 <p>Move your arms to explore!</p>
@@ -24,7 +32,9 @@ import * as THREE from
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
 
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1000);
+const camera=new THREE.PerspectiveCamera(
+75,innerWidth/innerHeight,.1,1000
+);
 
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
@@ -60,12 +70,16 @@ new THREE.MeshStandardMaterial({color:0x075c25})
 leaves.position.y=3.5;
 tree.add(leaves);
 
-tree.position.set((Math.random()-.5)*35,0,(Math.random()-.5)*35);
+tree.position.set(
+(Math.random()-.5)*35,
+0,
+(Math.random()-.5)*35
+);
 world.add(tree);
 }
 
-const arms=[];
 const controllers=[];
+const arms=[];
 const previous=[null,null];
 const temp=new THREE.Vector3();
 const velocity=new THREE.Vector3();
@@ -106,13 +120,14 @@ arms[i].position.copy(hand);
 if(previous[i]){
 temp.subVectors(hand,previous[i]);
 
-// Push against a low surface
-if(hand.y<1.0){
-velocity.addScaledVector(temp,-1.8);
+if(hand.y<1.5){
+velocity.addScaledVector(temp,2.5);
 }
 }
 
-if(!previous[i])previous[i]=new THREE.Vector3();
+if(!previous[i]){
+previous[i]=new THREE.Vector3();
+}
 previous[i].copy(hand);
 }
 
@@ -123,6 +138,7 @@ world.position.add(velocity);
 velocity.multiplyScalar(.88);
 
 }
+
 renderer.render(scene,camera);
 });
 
