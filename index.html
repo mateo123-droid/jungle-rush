@@ -13,16 +13,16 @@ button{padding:16px 25px;border:0;border-radius:12px;font-size:20px}
 <body>
 <div id="ui">
 <h1>🌴 JUNGLE RUSH</h1>
-<p>Push your hands against surfaces to move!</p>
+<p>Move your arms to explore!</p>
 <button id="vr">ENTER VR</button>
 </div>
 
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87ceeb);
-scene.fog=new THREE.Fog(0x87ceeb,15,70);
 
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,1000);
 
@@ -43,7 +43,7 @@ new THREE.MeshStandardMaterial({color:0x26732c})
 ground.rotation.x=-Math.PI/2;
 world.add(ground);
 
-for(let i=0;i<55;i++){
+for(let i=0;i<45;i++){
 const tree=new THREE.Group();
 
 const trunk=new THREE.Mesh(
@@ -60,18 +60,15 @@ new THREE.MeshStandardMaterial({color:0x075c25})
 leaves.position.y=3.5;
 tree.add(leaves);
 
-tree.position.set(
-(Math.random()-.5)*35,
-0,
-(Math.random()-.5)*35
-);
+tree.position.set((Math.random()-.5)*35,0,(Math.random()-.5)*35);
 world.add(tree);
 }
 
-const controllers=[];
 const arms=[];
+const controllers=[];
 const previous=[null,null];
-let velocity=new THREE.Vector3();
+const temp=new THREE.Vector3();
+const velocity=new THREE.Vector3();
 
 for(let i=0;i<2;i++){
 const controller=renderer.xr.getController(i);
@@ -94,47 +91,38 @@ const session=await navigator.xr.requestSession(
 );
 await renderer.xr.setSession(session);
 document.getElementById('ui').style.display='none';
-}catch(e){
-alert('VR error: '+e.message);
-}
+}catch(e){alert(e.message);}
 };
-
-const handPosition=new THREE.Vector3();
 
 renderer.setAnimationLoop(()=>{
 if(renderer.xr.isPresenting){
 
 for(let i=0;i<2;i++){
-controllers[i].getWorldPosition(handPosition);
+const hand=new THREE.Vector3();
+controllers[i].getWorldPosition(hand);
 
-const hand=handPosition.clone();
 arms[i].position.copy(hand);
-arms[i].position.y-=.25;
 
-if(previous[i] && hand.y<.7){
-const delta=hand.clone().sub(previous[i]);
-delta.y=0;
-velocity.addScaledVector(delta,-1.5);
+if(previous[i]){
+temp.subVectors(hand,previous[i]);
+
+// Push against a low surface
+if(hand.y<1.0){
+velocity.addScaledVector(temp,-1.8);
+}
 }
 
 if(!previous[i])previous[i]=new THREE.Vector3();
 previous[i].copy(hand);
 }
 
-velocity.clampLength(0,.15);
+velocity.y=0;
+velocity.clampLength(0,.12);
+
 world.position.add(velocity);
 velocity.multiplyScalar(.88);
 
-const head=renderer.xr.getCamera();
-for(let i=0;i<2;i++){
-const hand=handPosition.clone();
-controllers[i].getWorldPosition(hand);
-arms[i].position.copy(hand);
-arms[i].lookAt(head.position);
-arms[i].rotateX(Math.PI/2);
 }
-}
-
 renderer.render(scene,camera);
 });
 
