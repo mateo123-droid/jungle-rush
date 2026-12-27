@@ -1423,11 +1423,15 @@ function updateFacility(dt) {
       h.held = h.grabbed = null;
     } else if (!h.gripped) {                                 // just squeezed
       const other = hands.find(o => o !== h && o.grabbed);
-      if (other && other.grabbed.parts[3].obj.getWorldPosition(_hit).distanceTo(h.pos) < 0.8) {
+      const limb = hunting && other ? nearestPart(h.pos, p => !p.off && p.beast === other.grabbed) : null;
+      if (limb && limb !== other.grabbed.parts[3]) {
+        h.tug = limb;
+        pulse(h, 0.7, 90);
+      } else if (other && other.grabbed.parts[3].obj.getWorldPosition(_hit).distanceTo(h.pos) < 0.8) {
         h.spread = { b: other.grabbed, start: h.pos.distanceTo(other.pos) };
         pulse(h, 0.7, 90);
       }
-      const p = h.spread ? null : nearestPart(h.pos, p => p.off || !p.beast.parts[3].off);
+      const p = h.spread || h.tug ? null : nearestPart(h.pos, p => p.off || !p.beast.parts[3].off);
       if (p?.off) {                                          // a loose part
         hands.forEach(o => { if (o.held === p) o.held = null; });
         h.held = p;
@@ -1492,6 +1496,16 @@ function updateFacility(dt) {
       if (stretchClock - (h.creak || 0) > 0.12) { h.creak = stretchClock; tone(90 + pulledApart * 500, 110 + pulledApart * 600, 0.1, 'sawtooth', 0.07); }
     }
     stretchClock += dt;
+  }
+
+  for (const h of hands) {                                   // stretching a head or arm
+    const p = h.tug;
+    if (!p) continue;
+    if (!h.gripped || p.off || !holderOf(p.beast)) { h.tug = null; continue; }
+    p.tugAt = (p.tugAt || V()).copy(h.pos);
+    p.tugging = true;
+    pulse(h, 0.3, 20);
+    if (stretchClock - (h.creak || 0) > 0.12) { const d = h.pos.distanceTo(p.beast.g.position); h.creak = stretchClock; tone(100 + d * 120, 130 + d * 150, 0.1, 'sawtooth', 0.07); }
   }
 
   for (const b of crew) {                                  // dropped monsters fall back down
@@ -1713,7 +1727,8 @@ resetParts = () => {
     b.halves.forEach(h => h.g.visible = false);
     b.parts.forEach(p => p.obj.visible = true);
   }
-  hands.forEach(h => h.half = h.spread = null);
+  hands.forEach(h => h.half = h.spread = h.tug = null);
+  for (const b of prey) b.parts.forEach(p => { p.bent = p.tugging = false; p.obj.scale.setScalar(1); p.obj.quaternion.set(0, 0, 0, 1); });
 };
 function updateHalves(dt) {
   for (const b of [...beasts, ...prey]) for (const half of b.halves) {
@@ -2380,7 +2395,7 @@ resetParts = () => {
 const stretchEffects = animateScenery;
 animateScenery = (t, dt) => {
   stretchEffects(t, dt);                          // runs after "breathing", so it wins
-  for (const b of [...beasts, ...prey]) {
+  for (const b of prey) {
     const body = b.parts[3].obj;
     const goal = b.parts[3].off ? 0 : (b.pull || 0);
     b.pull = 0;
@@ -2395,6 +2410,40 @@ animateScenery = (t, dt) => {
     body.scale.set(1 + w.x * 1.8, 1 - w.x * 0.6, 1 - w.x * 0.6);
     b.stretched = true;
   }
+};
+
+const DOWN = V(0, -1, 0), _td = V(), straight = new THREE.Quaternion();
+const limbEffects = animateScenery;
+animateScenery = (t, dt) => {
+  limbEffects(t, dt);
+  for (const b of prey) b.parts.slice(0, 3).forEach((p, n) => {
+    if (p.off) { if (p.bent) { p.obj.scale.setScalar(1); p.bent = false; } p.tugging = false; return; }
+    if (p.tugging) {                                   // follow the hand, in the monkey's own space
+      _td.copy(p.tugAt).sub(b.g.position).applyAxisAngle(UP, -b.g.rotation.y).sub(p.home);
+      p.pullTo = (p.pullTo || V()).copy(_td).clampLength(0, 1.2);
+      p.amount = 1; p.speed = 0; p.bent = true; p.tugging = false;
+    } else if (p.bent) {                               // let go: jelly snap back
+      p.speed += (-p.amount * 220 - p.speed * 9) * dt;
+      p.amount += p.speed * dt;
+      if (Math.abs(p.amount) < 0.01 && Math.abs(p.speed) < 0.1) {
+        p.bent = false;
+        p.obj.scale.setScalar(1); p.obj.quaternion.copy(straight); p.obj.position.copy(p.home);
+        return;
+      }
+    } else return;
+    if (n < 2) {                                       // arm: reaches all the way to your hand
+      const length = Math.max(0.3, p.pullTo.length());
+      _td.copy(p.pullTo).normalize();
+      p.obj.quaternion.setFromUnitVectors(DOWN, _td);
+      if (p.amount < 1) p.obj.quaternion.slerp(straight, 1 - Math.max(0, p.amount));
+      const long = 1 + (THREE.MathUtils.clamp(length / 0.44, 0.8, 2.8) - 1) * p.amount;
+      p.obj.scale.set(1 / Math.sqrt(Math.max(0.4, long)), long, 1 / Math.sqrt(Math.max(0.4, long)));
+    } else {                                           // head: pulls out like taffy
+      _td.copy(p.pullTo).multiplyScalar(p.amount);
+      p.obj.position.copy(p.home).addScaledVector(_td, 0.5);
+      p.obj.scale.set(1 + Math.abs(_td.x) * 1.8, 1 + Math.abs(_td.y) * 1.8, 1 + Math.abs(_td.z) * 1.8);
+    }
+  });
 };
 
 /* ================= BETTER WATERFALL ================= */
