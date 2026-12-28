@@ -1262,7 +1262,7 @@ const safe = Math.hypot(headPos.x, headPos.z) < 13 || (Math.abs(headPos.x) < 17 
     const r = Math.hypot(_mp.x, _mp.z) || 1;
     if (r < 6.6) { _mp.x *= 6.6 / r; _mp.z *= 6.6 / r; }    // never enters the treehouse
     monster.position.x = _mp.x;
-    monster.position.z = THREE.MathUtils.clamp(_mp.z, -14, 14);
+    monster.position.    monster.position.z = THREE.MathUtils.clamp(_mp.z, -14, 14);
     if (sidestep <= 0 && Math.hypot(monster.position.x - bx, monster.position.z - bz) < speed * dt * 0.4) {
       sidestep = 0.6; sideDir = Math.random() < 0.5 ? -1 : 1;
     }
