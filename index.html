@@ -3367,7 +3367,35 @@ animateScenery = (t, dt) => {
   if (r < 13.8) monster.position.multiplyScalar(13.8 / (r || 1));
 };
 }
+/* ================= V15: HUGE FOREST ================= */
+{
+// remove the old side walls and vines
+for (let i = colliders.length - 1; i >= 0; i--) {
+  const c = colliders[i];
+  if (c.type === 'box' && c.max.x - c.min.x === 1 && c.max.z - c.min.z === 31) colliders.splice(i, 1);
+}
+for (const o of scene.children) {
+  const p = o.geometry && o.geometry.parameters;
+  if (p && ((p.width === 1 && p.depth === 31) || p.radiusTop === 0.03)) o.visible = false;
+}
 
+for (const s of [-1, 1]) {
+  addBox(s * 31.5, -1, 0, 29, 2, 72, 0x4f8f34);          // floor
+  addBox(s * 46, 4, 0, 1, 8, 73, 0x236b2c);              // far wall
+  addBox(s * 31.5, 4, 36, 29, 8, 1, 0x236b2c);
+  addBox(s * 31.5, 4, -36, 29, 8, 1, 0x236b2c);
+  addBox(s * 16.5, 4, 25.25, 2, 8, 21.5, 0x236b2c);
+  addBox(s * 16.5, 4, -25.25, 2, 8, 21.5, 0x236b2c);
+
+  // tall trees with platforms
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 7; k++) {
+    const x = s * (21 + i * 7 + (k % 2) * 2), z = -30 + k * 10 + (i % 2) * 3;
+    addTrunk(x, z, 0.8, 9);
+    ball(scene, 0x2f9e3a, x, 9.5, z, 2.8, 1.6, 2.8);
+    if ((i + k) % 2 === 0) addBox(x, 2.5 + (k % 3), z, 3.4, 0.3, 3.4, 0xa4703c);
+  }
+}
+}
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
