@@ -3297,8 +3297,70 @@ animateScenery = (t, dt) => {
   arms.forEach((a, i) => {
     const s = Math.sin(t * 8 + i * Math.PI) * 0.7;
     a.rotation.x = s;
-    a.position.set(a.position.x, 0.62 - 0.32 * Math.cos(s), -0.32 * Math.sin(s));
-  });
+    a.position.set(a.position.x, 0.62 - 0.32 * Math.cos(s), -0.32 * Math.sin(/* ================= V14: BIG LOBBY, WALL RUN, BUTTONS ================= */
+{
+const K = 8 / 5.5;   // must match the V13 number
+const S = 1.6;       // how much bigger than V13
+
+// super big lobby
+for (const c of colliders) {
+  if (c.type === 'cyl' && Math.abs(c.r - 0.33 * K) < 0.001) { c.x *= S; c.z *= S; c.r *= S; }
+  if (c.type === 'box' && c.min.y > 5.2 && Math.abs(c.min.z + 5.5 * K) < 0.01)
+    for (const v of [c.min, c.max]) { v.x *= S; v.z *= S; }
+}
+for (const o of scene.children) {
+  const p = o.geometry && o.geometry.parameters;
+  if (!p) continue;
+  const type = o.geometry.type;
+  if (p.radiusTop === 0.33) { o.position.x *= S; o.position.z *= S; o.scale.x *= S; o.scale.z *= S; }
+  if (p.radiusTop === 6.4 || (type === 'ConeGeometry' && p.radius === 7)) { o.scale.x *= S; o.scale.z *= S; }
+  if ((type === 'CircleGeometry' && p.radius === 5.5) || (type === 'RingGeometry' && o.position.y === 0.016)) {
+    o.scale.x *= S; o.scale.y *= S;
+  }
+}
+
+// let hands grab walls again
+const noWalls = resolveSphere;
+resolveSphere = (p, r, n) => noWalls(p, r === HAND_RADIUS ? r + 0.000001 : r, n);
+
+// wall run: jump along a wall fast and you stick to it
+let runTime = 0;
+const probeW = V(), normalW = V();
+const oldMove = move;
+move = dt => {
+  oldMove(dt);
+  const feet = rig.position.y + heightOffset;
+  if (feet < 0.25) { runTime = 0; return; }
+  if (mod.fly || runTime > 2.5) return;
+  probeW.copy(headPos).y -= 0.3;
+  if (!resolveSphere(probeW, 0.7, normalW) || Math.abs(normalW.y) > 0.3) return;
+  if (Math.hypot(velocity.x, velocity.z) < 1.5) return;
+  runTime += dt;
+  velocity.y = Math.max(velocity.y + GRAVITY * 0.85 * dt, -0.8);
+  hands.forEach(h => pulse(h, 0.15, 20));
+};
+
+// bigger buttons with glow rings and a click sound
+for (const b of buttons) {
+  const press = b.action;
+  b.action = () => { tone(500, 900, 0.12, 'square', 0.12); press(); };
+  if (!b.sign.visible) continue;      // game mode cards are already big
+  b.cap.scale.x = b.cap.scale.z = 0.22;
+  b.sign.scale.setScalar(1.5);
+  b.sign.position.y += 0.08;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 8, 32),
+    new THREE.MeshBasicMaterial({ color: b.cap.material.color }));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.copy(b.cap.position);
+  scene.add(rim);
+}
+
+// keep the monster outside the bigger lobby
+const oldAnim = animateScenery;
+animateScenery = (t, dt) => {
+  oldAnim(t, dt);
+  const r = Math.hypot(monster.position.x, monster.position.z);
+  if (r < 13.8) monster.position.multiplyScalar(13.8 / (r || 1));
 };
 }
 
