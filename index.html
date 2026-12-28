@@ -3392,7 +3392,11 @@ for (const s of [-1, 1]) {
     const x = s * (21 + i * 7 + (k % 2) * 2), z = -30 + k * 10 + (i % 2) * 3;
     addTrunk(x, z, 0.8, 9);
     ball(scene, 0x2f9e3a, x, 9.5, z, 2.8, 1.6, 2.8);
-    if ((i + k) % 2 === 0) addBox(x, 2.5 + (k % 3), z, 3.4, 0.3, 3.4, /* ================= V16: SECRET MOD ROOM ================= */
+        if ((i + k) % 2 === 0) addBox(x, 2.5 + (k % 3), z, 3.4, 0.3, 3.4, 0xa4703c);
+  }
+}
+}
+/* ================= V16: SECRET MOD ROOM ================= */x, 2.5 + (k % 3), z, 3.4, 0.3, 3.4, /* ================= V16: SECRET MOD ROOM ================= */
 {
 doorMesh.material = mat(0x236b2c);     // door looks like the hedge
 doorSign.visible = false;
