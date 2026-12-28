@@ -3392,10 +3392,22 @@ for (const s of [-1, 1]) {
     const x = s * (21 + i * 7 + (k % 2) * 2), z = -30 + k * 10 + (i % 2) * 3;
     addTrunk(x, z, 0.8, 9);
     ball(scene, 0x2f9e3a, x, 9.5, z, 2.8, 1.6, 2.8);
-    if ((i + k) % 2 === 0) addBox(x, 2.5 + (k % 3), z, 3.4, 0.3, 3.4, 0xa4703c);
-  }
-}
-}
+    if ((i + k) % 2 === 0) addBox(x, 2.5 + (k % 3), z, 3.4, 0.3, 3.4, /* ================= V16: SECRET MOD ROOM ================= */
+{
+doorMesh.material = mat(0x236b2c);     // door looks like the hedge
+doorSign.visible = false;
+
+const ventSign = makeSign(1, 0.3, ['MOD ONLY'], '#2a1d40');
+ventSign.position.set(-4, 1.6, 14.4);
+ventSign.rotation.y = Math.PI;
+scene.add(ventSign);
+
+const oldVent = useVent;
+useVent = toZ => {
+  if (!mod.owner && toZ > 15) { announce('MOD ONLY'); ventWait = 2; return; }
+  oldVent(toZ);
+};
+
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
