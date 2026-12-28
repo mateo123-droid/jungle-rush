@@ -3264,44 +3264,7 @@ for (const o of scene.children) {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const k = 1 + 0.12 * Math.sin(v.x * 4 + o.position.x) * Math.sin(v.y * 5) * Math.sin(v.z * 4)
-                + 0.05 * Math.sin(v.x * 11 + v.y * 9) * Math.sin(v.z * 13);
-    c.setHex(k < 0.97 ? 0x4d524c : v.y > 0.55 + 0.2 * Math.sin(v.x * 9 + v.z * 7) ? 0x5f8f3a
-      : Math.sin(v.y * 7 + v.x * 3) > 0 ? 0x8b9088 : 0x7a8078);
-    colors.push(c.r, c.g, c.b);
-    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
-  geo.computeVertexNormals();
-  o.geometry = geo;
-  o.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-}
-
-// no jungle sparks, landing boom or butterflies
-const oldSpark = spark, oldSlam = slamImpact;
-spark = (...a) => { if (inFacility) oldSpark(...a); };
-slamImpact = at => { if (inFacility) oldSlam(at); };
-scene.traverse(o => {
-  if (o.geometry?.type === 'CircleGeometry' && o.geometry.parameters.radius === 0.08) o.visible = false;
-});
-
-// arm walking
-const prev = animateScenery;
-animateScenery = (t, dt) => {
-  prev(t, dt);
-  for (const b of beastsAll) {
-    const r = Math.hypot(b.g.position.x, b.g.position.z);
-    if (b === hunter && r < 9.1) b.g.position.multiplyScalar(9.1 / (r || 1));  // stays out of lobby
-    if (b === boss && slamTime > 0) continue;
-    b.claws.forEach((a, i) => { if (a.parent === b.g) a.rotation.x = 0.3 + Math.sin(t * 8 + i * Math.PI) * 0.8; });
-  }
-  arms.forEach((a, i) => {
-    const s = Math.sin(t * 8 + i * Math.PI) * 0.7;
-    a.rotation.x = s;
-    a.position.set(a.position.x, 0.62 - 0.32 * Math.cos(s), -0.32 * Math.sin(s));
-  });
-};
-}
-
+                + 0.05 * Math
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
