@@ -3296,8 +3296,12 @@ animateScenery = (t, dt) => {
   }
   arms.forEach((a, i) => {
     const s = Math.sin(t * 8 + i * Math.PI) * 0.7;
-    a.rotation.x = s;
-    a.position.set(a.position.x, 0.62 - 0.32 * Math.cos(s), -0.32 * Math.sin(/* ================= V14: BIG LOBBY, WALL RUN, BUTTONS ================= */
+    a.rotation.x = s;    a.position.set(a.position.x, 0.62 - 0.32 * Math.cos(s), -0.32 * Math.sin(s));
+  });
+};
+}
+/* ================= V14: BIG LOBBY, WALL RUN, BUTTONS ================= */
+/* ================= V14: BIG LOBBY, WALL RUN, BUTTONS ================= */
 {
 const K = 8 / 5.5;   // must match the V13 number
 const S = 1.6;       // how much bigger than V13
