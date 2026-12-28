@@ -1243,8 +1243,7 @@ function updateMonster(dt) {
   if (inFacility) { updateFacility(dt); return; }
   clock += dt;
   caughtShow -= dt;
-  // safe: treehouse, gamemode room and mod room
-  const safe = Math.hypot(headPos.x, headPos.z) < 6 || Math.abs(headPos.z) > 14.8;
+  // safe: treehouse, gamemode room and mod const safe = Math.hypot(headPos.x, headPos.z) < 13 || (Math.abs(headPos.x) < 17 && Math.abs(headPos.z) > 14.8);
   grace = safe ? Math.max(grace, 2) : grace - dt;     // head start when you leave
   const chasing = !safe && grace <= 0;
   if (safe) survived = 0;
