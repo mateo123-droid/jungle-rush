@@ -3218,6 +3218,89 @@ animateScenery = (t, dt) => {
   fallSpeed = velocity.y;
 };
 }
+/* ================= V13 CHANGES ================= */
+{
+const K = 8 / 5.5;   // lobby size, bigger number = bigger
+
+// bigger treehouse lobby
+for (const c of colliders) {
+  if (c.type === 'cyl' && c.r === 0.33) { c.x *= K; c.z *= K; c.r *= K; }
+  if (c.type === 'box' && c.min.y > 5.2 && Math.abs(c.min.z + 5.5) < 0.01)
+    for (const v of [c.min, c.max]) { v.x *= K; v.z *= K; }
+}
+for (const o of scene.children) {
+  const p = o.geometry && o.geometry.parameters;
+  if (!p) continue;
+  if (p.radiusTop === 0.33) { o.position.x *= K; o.position.z *= K; o.scale.set(K, 1, K); }
+  if (p.radiusTop === 6.4 || (o.geometry.type === 'ConeGeometry' && p.radius === 7)) o.scale.set(K, 1, K);
+  if ((o.geometry.type === 'CircleGeometry' && p.radius === 5.5) ||
+      (o.geometry.type === 'RingGeometry' && o.position.y === 0.016)) o.scale.set(K, K, 1);
+}
+
+// hands don't grab walls
+const solid = resolveSphere;
+resolveSphere = (p, r, n) => {
+  const hit = solid(p, r, n);
+  return hit && !(r === HAND_RADIUS && n && n.y < 0.5);
+};
+
+// no legs
+const beastsAll = [hunter, ...beasts, boss];
+const monkeys = [...bots, ...dummies, mango, dummyMonkey];
+for (const g of [...beastsAll.map(b => b.g), ...prey.map(b => b.g)])
+  g.children.forEach(o => { if (o.isMesh) o.visible = false; });
+const arms = [];
+for (const g of monkeys) for (const o of g.children) {
+  if (!o.isMesh) continue;
+  if (o.position.y < 0.2) o.visible = false;
+  else if (Math.abs(o.position.x) > 0.2) { o.scale.y = 0.34; arms.push(o); }
+}
+
+// detailed rocks
+for (const o of scene.children) {
+  if (o.geometry !== SPHERE || o.material !== mat(0x8b9088) || buttons.some(b => b.cap === o)) continue;
+  const geo = new THREE.IcosahedronGeometry(1, 4), p = geo.attributes.position;
+  const colors = [], v = V(), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const k = 1 + 0.12 * Math.sin(v.x * 4 + o.position.x) * Math.sin(v.y * 5) * Math.sin(v.z * 4)
+                + 0.05 * Math.sin(v.x * 11 + v.y * 9) * Math.sin(v.z * 13);
+    c.setHex(k < 0.97 ? 0x4d524c : v.y > 0.55 + 0.2 * Math.sin(v.x * 9 + v.z * 7) ? 0x5f8f3a
+      : Math.sin(v.y * 7 + v.x * 3) > 0 ? 0x8b9088 : 0x7a8078);
+    colors.push(c.r, c.g, c.b);
+    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors), 3));
+  geo.computeVertexNormals();
+  o.geometry = geo;
+  o.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+}
+
+// no jungle sparks, landing boom or butterflies
+const oldSpark = spark, oldSlam = slamImpact;
+spark = (...a) => { if (inFacility) oldSpark(...a); };
+slamImpact = at => { if (inFacility) oldSlam(at); };
+scene.traverse(o => {
+  if (o.geometry?.type === 'CircleGeometry' && o.geometry.parameters.radius === 0.08) o.visible = false;
+});
+
+// arm walking
+const prev = animateScenery;
+animateScenery = (t, dt) => {
+  prev(t, dt);
+  for (const b of beastsAll) {
+    const r = Math.hypot(b.g.position.x, b.g.position.z);
+    if (b === hunter && r < 9.1) b.g.position.multiplyScalar(9.1 / (r || 1));  // stays out of lobby
+    if (b === boss && slamTime > 0) continue;
+    b.claws.forEach((a, i) => { if (a.parent === b.g) a.rotation.x = 0.3 + Math.sin(t * 8 + i * Math.PI) * 0.8; });
+  }
+  arms.forEach((a, i) => {
+    const s = Math.sin(t * 8 + i * Math.PI) * 0.7;
+    a.rotation.x = s;
+    a.position.set(a.position.x, 0.62 - 0.32 * Math.cos(s), -0.32 * Math.sin(s));
+  });
+};
+}
 
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
