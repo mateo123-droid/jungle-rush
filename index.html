@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jungle Rush V12</title>
+<title>Jungle Rush V11</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#0d2b18;font-family:system-ui,sans-serif;color:#fff}
   canvas{display:block}
@@ -28,7 +28,7 @@
 <body>
 
 <div id="loading">
-  <div id="logo"><span>JUNGLE</span><span>RUSH V12</span></div>
+  <div id="logo"><span>JUNGLE</span><span>RUSH V11</span></div>
   <!-- Mango, the Jungle Rush mascot -->
   <svg viewBox="0 0 400 330" aria-label="Mango the monkey">
     <ellipse cx="200" cy="232" rx="66" ry="80" fill="#8a4f24"/><ellipse cx="200" cy="245" rx="42" ry="55" fill="#f2b98a"/>
@@ -62,7 +62,7 @@
   <div id="tag">RUN &bull; CLIMB &bull; EXPLORE</div>
 </div>
 
-<div id="help">Trigger, A/X and B/Y move your fingers. Push off the floor with your hands. Right stick turns. Stand up straight when you start. Click the right stick (or slap CALIBRATE) to reset your height, and use FLOOR UP / FLOOR DOWN to fine tune it. To play online, type the same room code as your friends, or slap a room button in the treehouse. Turn on your mic to talk to other players and see your mouth move in mirrors.</div>
+<div id="help">Trigger, A/X and B/Y move your fingers. Push off the floor with your hands. Right stick turns. Click the right stick to reset height. To play online, type the same room code as your friends, or slap a room button in the treehouse. Turn on your mic to talk to other players and see your mouth move in mirrors.</div>
 <div id="err"></div>
 <button id="mic">TURN ON MIC</button>
 <input id="room" maxlength="12" placeholder="ROOM CODE (blank = offline)" autocomplete="off">
@@ -431,7 +431,7 @@ mango.scale.setScalar(1.4);
 addBox(0, 0.3, -3.5, 1.2, 0.6, 1.2, 0x9a8a6a);
 for (const s of [-1, 1]) ball(mango.head, 0x5fd03f, s * 0.06, 0.18, 0, 0.08, 0.025, 0.035).rotation.z = s * 0.6;
 ball(mango, 0xff7a1a, 0, 0.68, -0.13, 0.13, 0.07, 0.07);
-const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V12', "I'm Mango. Welcome!"]);
+const welcome = makeSign(2.2, 0.6, ['JUNGLE RUSH V11', "I'm Mango. Welcome!"]);
 welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
@@ -1008,7 +1008,7 @@ const dark = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x0d2b18, side: THREE.BackSide, fog: false, depthTest: false }));
 dark.renderOrder = 10;
 dark.onAfterRender = r => r.clearDepth();   // stops the jungle poking through the loading screen
-const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V12', 'Loading...'], '#0d2b18');
+const card = makeSign(1.4, 0.4, ['JUNGLE RUSH V11', 'Loading...'], '#0d2b18');
 card.position.set(0, -0.6, -1.6);
 const introMango = makeMonkeyHead(new THREE.MeshLambertMaterial({ color: 0x8a4f24, transparent: true, depthTest: true }));
 introMango.position.set(0, 0.15, -1.6);
@@ -3005,266 +3005,6 @@ enter.onclick = async () => {
   } catch (e) { showError('Could not start VR: ' + e.message); }
 };
 
-/* ================= V12 UPGRADE ================= */
-{
-/* ---------- FLOOR CALIBRATION ---------- */
-let eyeHeight = 1.0, standing = 0, measuring = 0, peak = 0, tallTime = 0;
-try { eyeHeight = Number(localStorage.getItem('jungleRushEye')) || 1.0; } catch (e) {}
-
-// moves you up or down to match your real height, without teleporting you
-function applyHeight(real) {
-  const next = real - eyeHeight;
-  rig.position.y += heightOffset - next;
-  heightOffset = next;
-  standing = real;
-  velocity.set(0, 0, 0);
-  history = [];
-  wasPlanted = false;
-  readHead();
-  hands.forEach(h => {
-    h.touching = false;
-    if (h.ctrl) { findTarget(h); h.pos.copy(h.target); }
-  });
-}
-calibrate = () => {
-  if (needsCalibrate) { heightOffset = camera.position.y - eyeHeight; respawn(); }
-  measuring = 2;
-  peak = 0;
-  announce('STAND UP STRAIGHT...');
-};
-function nudgeFloor(step) {
-  eyeHeight = THREE.MathUtils.clamp(eyeHeight + step, 0.75, 1.4);
-  try { localStorage.setItem('jungleRushEye', eyeHeight); } catch (e) {}
-  applyHeight(standing || heightOffset + eyeHeight - step);
-  announce(step < 0 ? 'FLOOR IS CLOSER' : 'FLOOR IS LOWER');
-}
-addButton(2.4, 0.7, 3.4, 'CALIBRATE', 0x21d4fd, () => calibrate());
-addButton(3.2, 0.7, 2.6, 'FLOOR UP', 0x5fd03f, () => nudgeFloor(-0.08));
-addButton(1.5, 0.7, 4.1, 'FLOOR DOWN', 0xffd23f, () => nudgeFloor(0.08));
-
-function tickHeight(dt) {
-  const real = camera.position.y;
-  if (measuring > 0) {
-    measuring -= dt;
-    peak = Math.max(peak, real);              // tallest point, so looking down is fine
-    if (measuring <= 0 && peak > 0.6) {
-      applyHeight(peak);
-      announce('HEIGHT SET!');
-      hands.forEach(h => pulse(h, 0.8, 150));
-    }
-  } else if (standing && real > standing + 0.12) {
-    // you calibrated while sitting or bent over: fix it by itself
-    if ((tallTime += dt) > 1) { applyHeight(real); tallTime = 0; }
-  } else tallTime = 0;
-}
-
-/* ---------- BIG GAME MODE BUTTONS ---------- */
-const MODES = [
-  ['casual',  -4.5, -21,   '🌴', 'CASUAL',  'Just explore',    '#3fae2c'],
-  ['tag',     -1.5, -21,   '🏃', 'TAG',     "Don't be it",     '#e0402c'],
-  ['banana',   1.5, -21,   '🍌', 'BANANAS', 'Race the clock',  '#c99a00'],
-  ['monster',  4.5, -21,   '👹', 'MONSTER', 'Run or hunt',     '#6a1b9a'],
-  ['infect',   0,   -18.5, '🧟', 'INFECT',  'Online only',     '#2f8f4a']
-];
-const cards = MODES.map(([id, x, z, icon, name, info, color]) => {
-  const button = buttons.find(b => b.cap.position.x === x && b.cap.position.z === z);
-  button.sign.visible = false;
-  button.cap.scale.set(0.24, 0.09, 0.24);
-
-  const c = document.createElement('canvas');
-  c.width = 384; c.height = 384;
-  const g = c.getContext('2d');
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
-  card.position.set(x, 1.4, z);
-  scene.add(card);
-
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.025, 8, 40),
-    new THREE.MeshBasicMaterial({ color }));
-  ring.rotation.x = Math.PI / 2;
-  ring.position.set(x, 0.74, z);
-  scene.add(ring);
-
-  const draw = on => {
-    g.clearRect(0, 0, 384, 384);
-    g.fillStyle = color;
-    g.fillRect(12, 12, 360, 360);
-    g.lineWidth = on ? 22 : 8;
-    g.strokeStyle = on ? '#ffffff' : '#00000088';
-    g.strokeRect(12, 12, 360, 360);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#ffffff';
-    g.font = '150px system-ui';
-    g.fillText(icon, 192, 125);
-    g.font = '900 64px system-ui';
-    g.fillText(name, 192, 250, 340);
-    g.font = 'bold 34px system-ui';
-    g.fillText(on ? '▶ PLAYING ◀' : info, 192, 320, 340);
-    tex.needsUpdate = true;
-  };
-  draw(false);
-  return { id, button, card, ring, draw, on: false, size: 1 };
-});
-
-function tickCards(t, dt) {
-  cards.forEach((c, i) => {
-    const on = mode === c.id;
-    if (on !== c.on) { c.on = on; c.draw(on); }
-    const close = hands.some(h => h.ctrl && h.pos.distanceTo(c.button.cap.position) < 0.6);
-    c.size += ((close ? 1.25 : on ? 1.1 : 1) - c.size) * Math.min(1, dt * 12);
-    c.card.scale.setScalar(c.size);
-    c.card.position.y = 1.4 + Math.sin(t * 2 + i) * 0.03;
-    c.ring.scale.setScalar(on ? 1 + Math.sin(t * 6) * 0.08 : close ? 1.15 : 0.85);
-  });
-}
-
-// party when you pick a mode
-const plainStart = startMode;
-startMode = m => {
-  plainStart(m);
-  const c = cards.find(c => c.id === m);
-  if (!c || mode !== m || !renderer.xr.isPresenting) return;
-  const top = V(c.card.position.x, 1.9, c.card.position.z);
-  for (let i = 0; i < 50; i++) spark(top, i % 5, 3, 1.1, 0.05, 3);
-  popup("LET'S GO!", top);
-  fanfare();
-};
-
-/* ---------- BOUNCE MUSHROOMS AND SKY RINGS ---------- */
-const pads = [[-5, -11], [10.5, 3], [-10, -3], [4.5, 11.5]].map(([x, z], i) => {
-  mesh(scene, new THREE.CylinderGeometry(0.16, 0.24, 0.35, 12), 0xe8dcc0, x, 0.17, z);
-  const cap = ball(scene, glow([0xff4fd8, 0x21d4fd, 0xffb020, 0x7cff4a][i]), x, 0.38, z, 0.65, 0.2, 0.65);
-  for (let k = 0; k < 6; k++)
-    ball(cap, glow(0xffffff), Math.cos(k) * 0.55, 0.75, Math.sin(k) * 0.55, 0.13, 0.2, 0.13);
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.06, 10, 40), glow(0xffd23f));
-  hoop.position.set(x, 3.1, z);
-  hoop.rotation.x = Math.PI / 2;
-  scene.add(hoop);
-  return { cap, hoop, wait: 0, hoopWait: 0, squash: 0 };
-});
-let rings = 0;
-
-function tickPads(t, dt) {
-  const feet = rig.position.y + heightOffset;
-  for (const p of pads) {
-    p.wait -= dt;
-    p.hoopWait -= dt;
-    p.squash = Math.max(0, p.squash - dt * 3);
-    p.cap.scale.y = 0.2 - p.squash * 0.12;
-    p.hoop.rotation.z = t;
-    p.hoop.visible = p.hoopWait <= 0;
-    const c = p.cap.position;
-    const stood = feet < 0.6 && Math.hypot(headPos.x - c.x, headPos.z - c.z) < 0.65;
-    const slapped = hands.some(h => h.ctrl && h.pos.distanceTo(c) < 0.6);
-    if (p.wait <= 0 && (stood || slapped)) {
-      velocity.y = 8.5;
-      history = [];
-      wasPlanted = false;
-      hands.forEach(h => { h.touching = false; pulse(h, 1, 120); });
-      p.wait = 0.8;
-      p.squash = 1;
-      tone(180, 900, 0.35, 'triangle', 0.25);
-      for (let i = 0; i < 25; i++) spark(c, i % 5, 3, 0.7, 0.05, 3);
-    }
-    if (p.hoopWait <= 0 && headPos.distanceTo(p.hoop.position) < 0.7) {
-      p.hoopWait = 8;
-      rings++;
-      popup('RING ' + rings + '!', p.hoop.position);
-      for (let i = 0; i < 40; i++) spark(p.hoop.position, 1, 4, 0.9, 0.05, 2);
-      tone(700, 1400, 0.25, 'sine', 0.25);
-    }
-  }
-}
-
-/* ---------- SPEED TRAILS, HARD LANDINGS, BUTTERFLIES ---------- */
-const flutter = Array.from({ length: 16 }, (_, i) => {
-  const g = new THREE.Group();
-  const wings = [-1, 1].map(s => {
-    const pivot = new THREE.Group();
-    const w = new THREE.Mesh(new THREE.CircleGeometry(0.08, 8), glow([0xff5fa2, 0xffe135, 0x6cd0ff, 0xb06cff][i % 4]));
-    w.material.side = THREE.DoubleSide;
-    w.rotation.x = -Math.PI / 2;
-    w.position.x = s * 0.08;
-    pivot.add(w);
-    g.add(pivot);
-    return { pivot, s };
-  });
-  scene.add(g);
-  return { g, wings };
-});
-let fallSpeed = 0;
-
-const before = animateScenery;
-animateScenery = (t, dt) => {
-  before(t, dt);
-  flutter.forEach((b, i) => {
-    const a = t * 0.25 + i * 0.9, r = 7 + (i % 5);
-    b.g.position.set(Math.cos(a) * r, 1.4 + Math.sin(t * 2 + i) * 0.5 + (i % 3) * 0.6, Math.sin(a) * r);
-    b.g.rotation.y = -a;
-    b.wings.forEach(w => w.pivot.rotation.z = w.s * Math.sin(t * 16 + i) * 0.9);
-  });
-  if (!renderer.xr.isPresenting || introTime > 0) return;
-  tickHeight(dt);
-  tickCards(t, dt);
-  if (inFacility) return;
-  tickPads(t, dt);
-  if (velocity.length() > 3)
-    hands.forEach((h, i) => { if (h.ctrl) spark(h.pos, i ? 2 : 3, 0.2, 0.5, 0.04, 0); });
-  if (fallSpeed < -5 && velocity.y > -0.5 && velocity.y < 1)
-    slamImpact(V(headPos.x, rig.position.y + heightOffset, headPos.z));
-  fallSpeed = velocity.y;
-};
-}
-/* ================= V13 CHANGES ================= */
-{
-const K = 8 / 5.5;   // lobby size, bigger number = bigger
-
-// bigger treehouse lobby
-for (const c of colliders) {
-  if (c.type === 'cyl' && c.r === 0.33) { c.x *= K; c.z *= K; c.r *= K; }
-  if (c.type === 'box' && c.min.y > 5.2 && Math.abs(c.min.z + 5.5) < 0.01)
-    for (const v of [c.min, c.max]) { v.x *= K; v.z *= K; }
-}
-for (const o of scene.children) {
-  const p = o.geometry && o.geometry.parameters;
-  if (!p) continue;
-  if (p.radiusTop === 0.33) { o.position.x *= K; o.position.z *= K; o.scale.set(K, 1, K); }
-  if (p.radiusTop === 6.4 || (o.geometry.type === 'ConeGeometry' && p.radius === 7)) o.scale.set(K, 1, K);
-  if ((o.geometry.type === 'CircleGeometry' && p.radius === 5.5) ||
-      (o.geometry.type === 'RingGeometry' && o.position.y === 0.016)) o.scale.set(K, K, 1);
-}
-
-// hands don't grab walls
-const solid = resolveSphere;
-resolveSphere = (p, r, n) => {
-  const hit = solid(p, r, n);
-  return hit && !(r === HAND_RADIUS && n && n.y < 0.5);
-};
-
-// no legs
-const beastsAll = [hunter, ...beasts, boss];
-const monkeys = [...bots, ...dummies, mango, dummyMonkey];
-for (const g of [...beastsAll.map(b => b.g), ...prey.map(b => b.g)])
-  g.children.forEach(o => { if (o.isMesh) o.visible = false; });
-const arms = [];
-for (const g of monkeys) for (const o of g.children) {
-  if (!o.isMesh) continue;
-  if (o.position.y < 0.2) o.visible = false;
-  else if (Math.abs(o.position.x) > 0.2) { o.scale.y = 0.34; arms.push(o); }
-}
-
-// detailed rocks
-for (const o of scene.children) {
-  if (o.geometry !== SPHERE || o.material !== mat(0x8b9088) || buttons.some(b => b.cap === o)) continue;
-  const geo = new THREE.IcosahedronGeometry(1, 4), p = geo.attributes.position;
-  const colors = [], v = V(), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const k = 1 + 0.12 * Math.sin(v.x * 4 + o.position.x) * Math.sin(v.y * 5) * Math.sin(v.z * 4)
-                + 0.05 * Math
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
