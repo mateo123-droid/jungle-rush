@@ -3582,6 +3582,16 @@ animateScenery = (t, dt) => {
   for (const o of extra) o.visible = !vr || Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 38;
 };
 } catch (e) { showError('New areas did not load: ' + e.message); }
+/* ================= V20: CARTOON HIT EFFECTS ================= */
+{
+const plainBleed = bleed;
+bleed = (p, n) => {
+  plainBleed(p, n);
+  for (let i = 0; i < Math.min(n, 30); i++) spark(p, i % 5, 4, 0.7, 0.07, 5);
+  if (n >= 20) popup(['SPLAT!', 'KA-BOOM!', 'WHAM!'][Math.floor(Math.random() * 3)], p);
+  if (n >= 60) slamImpact(p);
+};
+}
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
