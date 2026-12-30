@@ -534,22 +534,22 @@ progress(65);
 // Only the SHA-256 "fingerprint" of your key is stored here, never the key itself.
 const OWNER_HASH = '167b7cb684af6533c01df3562aad45b7e52792a27effc074016e65b98e57aef1';
 const mod = { owner: false, fly: false, speed: false, lowGravity: false };
-addBox(0, -1, 19.5, 11, 2, 7, 0x3a2b55);                          // floor
-addBox(-5.25, 2.5, 19.25, 0.5, 5, 7.5, 0x4b3470);
-addBox( 5.25, 2.5, 19.25, 0.5, 5, 7.5, 0x4b3470);
-addBox( 0, 2.5, 23.25, 11, 5, 0.5, 0x4b3470);
-addBox( 0, 5.25, 19.25, 11, 0.5, 8.5, 0x2a1d40);                  // roof stops climbing in
+addBox(72.5, -1, 0, 8, 2, 11, 0x3a2b55);                          // floor
+addBox(72.5, 2.5, -5.25, 8.5, 5, 0.5, 0x4b3470);
+addBox(72.5, 2.5,  5.25, 8.5, 5, 0.5, 0x4b3470);
+addBox(76.75, 2.5, 0, 0.5, 5, 11, 0x4b3470);
+addBox(72.5, 5.25, 0, 8.5, 0.5, 11, 0x2a1d40);                    // roof
 
-addBox(0, 1.5, 15, 4, 3, 0.5, 0x2a1d40);                          // the locked door
+addBox(68.25, 1.5, 0, 0.5, 3, 3, 0x2a1d40);                       // locked door from the monster room
 const doorCollider = colliders[colliders.length - 1];
 const doorMesh = scene.children[scene.children.length - 1];
 const doorSign = makeSign(2.4, 0.7, ['MOD ROOM', 'LOCKED'], '#2a1d40');
-doorSign.position.set(0, 2, 14.7);
-doorSign.rotation.y = Math.PI;
+doorSign.position.set(67.9, 2, 0);
+doorSign.rotation.y = -Math.PI / 2;
 scene.add(doorSign);
 const modBoard = makeSign(4, 1.2, ['MOD POWERS', 'Slap a button'], '#2a1d40');
-modBoard.position.set(0, 2.6, 22.95);
-modBoard.rotation.y = Math.PI;
+modBoard.position.set(76.45, 2.6, 0);
+modBoard.rotation.y = -Math.PI / 2;
 scene.add(modBoard);
 
 function showPowers() {
@@ -562,10 +562,10 @@ function power(name) {
   else mod.fly = mod.speed = mod.lowGravity = false;
   showPowers();
 }
-addButton( 3, 0.7, 21.5, 'FLY',   0x55c8ff, () => power('fly'));
-addButton( 1, 0.7, 21.5, 'SPEED', 0xff4030, () => power('speed'));
-addButton(-1, 0.7, 21.5, 'MOON',  0xd9d4cc, () => power('lowGravity'));
-addButton(-3, 0.7, 21.5, 'RESET', 0x5fd03f, () => power(null));
+addButton(75, 0.7, 3, 'FLY',   0x55c8ff, () => power('fly'));
+addButton(75, 0.7, 1, 'SPEED', 0xff4030, () => power('speed'));
+addButton(75, 0.7, -1, 'MOON',  0xd9d4cc, () => power('lowGravity'));
+addButton(75, 0.7, -3, 'RESET', 0x5fd03f, () => power(null));
 
 async function checkOwner() {
   let key = new URLSearchParams(location.search).get('key');
@@ -580,7 +580,6 @@ async function checkOwner() {
   scene.remove(doorMesh);
   doorSign.setText(['MOD ROOM', 'Welcome, boss']);
   doorSign.position.y = 3.4;
-  doorSign.position.z = 14.3;
 }
 
 /* ================= MIRRORS ================= */
@@ -1244,7 +1243,7 @@ function updateMonster(dt) {
   clock += dt;
   caughtShow -= dt;
   // safe: treehouse, gamemode room and mod 
-const safe = Math.hypot(headPos.x, headPos.z) < 13 || (Math.abs(headPos.x) < 17 && Math.abs(headPos.z) > 14.8);
+const safe = Math.hypot(headPos.x, headPos.z) < 13 || (Math.abs(headPos.x) < 6.5 && headPos.z < -14.8 && headPos.z > -25.2) || headPos.x > 50;
   grace = safe ? Math.max(grace, 2) : grace - dt;     // head start when you leave
   const chasing = !safe && grace <= 0;
   if (safe) survived = 0;
@@ -1286,7 +1285,9 @@ const safe = Math.hypot(headPos.x, headPos.z) < 13 || (Math.abs(headPos.x) < 17 
 /* ================= FACILITY FIGHT ================= */
 addBox(FX, -1, 0, 16, 2, 16, 0x555b63);                     // floor
 addBox(FX - 8.25, 2.5, 0, 0.5, 5, 17, 0x8a9099);
-addBox(FX + 8.25, 2.5, 0, 0.5, 5, 17, 0x8a9099);
+addBox(FX + 8.25, 2.5, -5, 0.5, 5, 7, 0x8a9099);
+addBox(FX + 8.25, 2.5,  5, 0.5, 5, 7, 0x8a9099);
+addBox(FX + 8.25, 4, 0, 0.5, 2, 3, 0x8a9099);               // above the mod room door
 addBox(FX, 2.5, -8.25, 17, 5, 0.5, 0x8a9099);
 addBox(FX, 2.5,  8.25, 17, 5, 0.5, 0x8a9099);
 addBox(FX, 5.25, 0, 17, 0.5, 17, 0x2b2f36);                 // ceiling
@@ -1836,7 +1837,7 @@ scene.add(sky);
 
 // facility props: pipes and barrels against the walls
 for (const y of [1.2, 3.6]) for (const x of [-7.8, 7.8])
-  mesh(scene, new THREE.CylinderGeometry(0.1, 0.1, 15.5, 10), 0x7b5a3a, FX + x, y, 0).rotation.x = Math.PI / 2;
+  if (!(x > 0 && y < 3)) mesh(scene, new THREE.CylinderGeometry(0.1, 0.1, 15.5, 10), 0x7b5a3a, FX + x, y, 0).rotation.x = Math.PI / 2;
 for (const [x, z] of [[-7.2, -7.2], [7.2, -7.2], [-7.2, 7.2], [7.2, 7.2]]) {
   addTrunk(FX + x, z, 0.45, 1.1);
   scene.children[scene.children.length - 1].material = mat(0x8a9099);
@@ -1961,10 +1962,14 @@ function makeVent(z) {
   scene.add(g);
   return g;
 }
-const vents = [{ g: makeVent(14.46), toZ: 17 }, { g: makeVent(15.54), toZ: 13 }];
+const vents = [
+  { g: makeVent(14.46), toX: 70, toZ: 0 },                        // lobby to mod room
+  { g: makeVent(-4.96), toX: -4, toZ: 13 }                        // mod room to lobby
+];
+vents[1].g.position.x = 73;
 let ventWait = 0;
-function useVent(toZ) {
-  rig.position.x += -4 - headPos.x;
+function useVent(toX, toZ) {
+  rig.position.x += toX - headPos.x;
   rig.position.z += toZ - headPos.z;
   rig.position.y = -heightOffset;
   velocity.set(0, 0, 0);
@@ -1979,7 +1984,7 @@ function useVent(toZ) {
 // there is no online play, so the sticks work on the monkey bots
 const dummies = [[-3, 0xc97b2a], [3, 0x56b04a]].map(([x, color]) => {
   const d = makeMonkey(color);
-  d.position.set(x, 0, 19);
+  d.position.set(72.5, 0, x);
   return d;
 });
 const targets = [
@@ -1994,10 +1999,10 @@ function makeStick(kind, color, x) {
   mesh(g, new THREE.TorusGeometry(0.05, 0.012, 8, 20), 0xffc928, 0, 0, -0.57);
   scene.add(g);
   const label = makeSign(0.6, 0.2, [kind + ' STICK'], '#2a1d40');
-  label.position.set(x, 1.45, 19.8);
-  label.rotation.y = Math.PI;
+  label.position.set(73.3, 1.45, x);
+  label.rotation.y = -Math.PI / 2;
   scene.add(label);
-  return { kind, g, rack: V(x, 1, 19.8), hand: null };
+  return { kind, g, rack: V(73.3, 1, x), hand: null };
 }
 const sticksList = [makeStick('BAN', 0xff2030, 1), makeStick('KICK', 0xffd23f, -1)];
 const notice = makeSign(0.8, 0.22, [' '], '#2a1d40');
@@ -2009,7 +2014,7 @@ let noticeTime = 0;
 function announce(text) { notice.setText([text]); noticeTime = 2; }
 const _tip = V(), _mid = V();
 
-addButton(4.5, 0.7, 21.5, 'UNBAN', 0xffffff, () => {
+addButton(75, 0.7, 4.5, 'UNBAN', 0xffffff, () => {
   if (!mod.owner) return;
   targets.forEach(t => { t.bot.gone = false; t.body.visible = dummies.includes(t.bot); });
   announce('EVERYONE IS BACK');
@@ -2022,7 +2027,7 @@ animateScenery = (t, dt) => {
   ventWait -= dt;
   if (playing && !inFacility && ventWait <= 0) {
     const vent = vents.find(v => hands.some(h => h.ctrl && h.pos.distanceTo(v.g.position) < 0.5));
-    if (vent) useVent(vent.toZ);
+    if (vent) useVent(vent.toX, vent.toZ);
   }
 
   for (const stick of sticksList) {
@@ -3379,12 +3384,10 @@ for (const o of scene.children) {
 }
 
 for (const s of [-1, 1]) {
-  addBox(s * 31.5, -1, 0, 29, 2, 72, 0x4f8f34);          // floor
-  addBox(s * 46, 4, 0, 1, 8, 73, 0x236b2c);              // far wall
-  addBox(s * 31.5, 4, 36, 29, 8, 1, 0x236b2c);
-  addBox(s * 31.5, 4, -36, 29, 8, 1, 0x236b2c);
-  addBox(s * 16.5, 4, 25.25, 2, 8, 21.5, 0x236b2c);
-  addBox(s * 16.5, 4, -25.25, 2, 8, 21.5, 0x236b2c);
+  addBox(s * 31.5, -1, 0, 29, 2, 128, 0x4f8f34);         // floor
+  addBox(s * 46, 4, 0, 1, 8, 129, 0x236b2c);             // far wall
+  addBox(s * 23, 4, 64, 46, 8, 1, 0x236b2c);             // end walls
+  addBox(s * 23, 4, -64, 46, 8, 1, 0x236b2c);
 
   // tall trees with platforms
   for (let i = 0; i < 4; i++) for (let k = 0; k < 7; k++) {
@@ -3397,18 +3400,15 @@ for (const s of [-1, 1]) {
 }
 /* ================= V16: SECRET MOD ROOM ================= */
 {
-doorMesh.material = mat(0x236b2c);     // door looks like the hedge
-doorSign.visible = false;
-
 const ventSign = makeSign(1, 0.3, ['MOD ONLY'], '#2a1d40');
 ventSign.position.set(-4, 1.6, 14.4);
 ventSign.rotation.y = Math.PI;
 scene.add(ventSign);
 
 const oldVent = useVent;
-useVent = toZ => {
-  if (!mod.owner && toZ > 15) { announce('MOD ONLY'); ventWait = 2; return; }
-  oldVent(toZ);
+useVent = (toX, toZ) => {
+  if (!mod.owner && toX > 50) { announce('MOD ONLY'); ventWait = 2; return; }
+  oldVent(toX, toZ);
 };
 }
 /* ================= V17: ALIGN AND SPEED UP ================= */
@@ -3464,7 +3464,7 @@ scene.traverse(o => {
 });
 const forest = scene.children.filter(o => {
   const x = Math.abs(o.position.x), g = o.geometry && o.geometry.parameters;
-  return o.isMesh && o.visible && x > 18 && x < 47 && o.position.y < 12 && !(g && g.width > 5);
+  return o.isMesh && o.visible && x > 18 && x < 47 && o.position.y < 12 && !(g && (g.width > 5 || g.depth > 5));
 });
 
 const last = animateScenery;
@@ -3475,6 +3475,50 @@ animateScenery = (t, dt) => {
   if (!renderer.xr.isPresenting) return;
   mirrors.forEach(m => m.visible = headPos.distanceTo(m.position) < 5);
   for (const o of forest) o.visible = Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 30;
+};
+}
+/* ================= V18: BIGGER MAP, MORE STUFF ================= */
+{
+const first = scene.children.length;
+addBox(0, -1, 40, 34, 2, 48, 0x4f8f34);                   // south glade floor
+addBox(0, -1, -45, 34, 2, 38, 0x4f8f34);                  // north woods floor
+
+// tall trees all over the new land, some with platforms
+for (const s of [-1, 1]) for (let i = 0; i < 8; i++) for (let k = 0; k < 2; k++) {
+  const x = -39 + i * 11 + k * 4, z = s * (43 + k * 12 + (i % 3) * 2);
+  addTrunk(x, z, 0.7, 8);
+  ball(scene, (i + k) % 2 ? 0x2f9e3a : 0x3fb64a, x, 8.5, z, 2.6, 1.5, 2.6);
+  if ((i + k) % 3 === 0) addBox(x, 2.4 + (i % 2), z, 3, 0.3, 3, 0xa4703c);
+}
+
+// stone ruins in the south glade
+for (let i = 0; i < 10; i++) {
+  const a = i / 10 * Math.PI * 2;
+  addBox(Math.sin(a) * 6, (2 + i % 3) / 2, 28 + Math.cos(a) * 6, 0.9, 2 + i % 3, 0.9, 0x9a8a6a);
+}
+addBox(0, 0.5, 28, 3, 1, 3, 0x9a8a6a);
+ball(scene, glow(0x36f0d0), 0, 1.7, 28, 0.35, 0.6, 0.35);
+
+// lookout tower with steps in the north woods
+addTrunk(0, -46, 1, 7);
+addBox(0, 7.15, -46, 5, 0.3, 5, 0xa4703c);
+for (let i = 0; i < 6; i++) addBox(Math.sin(i * 1.3) * 2.6, 1 + i, -46 + Math.cos(i * 1.3) * 2.6, 1.6, 0.25, 1.6, 0xa4703c);
+
+// log walk, rock piles and crystals
+for (let i = 0; i < 9; i++) addBox(-20 + i * 5, 1.4 + (i % 2) * 0.5, 38, 2.6, 0.25, 1.2, 0x6b4320);
+for (const [x, z] of [[-28, 40], [27, 46], [-14, -38], [18, -52], [34, -40], [-36, -55]]) {
+  addRock(x, 0, z, 1.8); addRock(x + 1.8, 0, z + 0.8, 1.1); addRock(x + 0.6, 1.5, z + 0.3, 0.8);
+}
+for (let i = 0; i < 30; i++)
+  ball(scene, glow([0xff4fd8, 0x21d4fd, 0xb06cff][i % 3]), Math.sin(i * 7.3) * 40, 0.4, (i % 2 ? 1 : -1) * (39 + (i * 3.7) % 22), 0.16, 0.45, 0.16);
+
+// hide far away things in the headset so it stays smooth
+const extra = scene.children.slice(first).filter(o => !(o.geometry.parameters?.width > 30));
+const before18 = animateScenery;
+animateScenery = (t, dt) => {
+  before18(t, dt);
+  const vr = renderer.xr.isPresenting;
+  for (const o of extra) o.visible = !vr || Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 38;
 };
 }
 /* ================= MAIN LOOP ================= */
