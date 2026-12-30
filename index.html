@@ -1261,9 +1261,73 @@ const safe = Math.hypot(headPos.x, headPos.z) < 13 || (Math.abs(headPos.x) < 17 
     resolveSphere(_mp, 0.6);
     const r = Math.hypot(_mp.x, _mp.z) || 1;
     if (r < 6.6) { _mp.x *= 6.6 / r; _mp.z *= 6.6 / r; }    // never enters the treehouse
-    monster.position.x = _mp.x;
-    monster.position.    monster.position.z = THREE.MathUtils.clamp(_mp.z, -14, 14);
-    if (sidestep <= 0 && Math.hypot(monster.position.x - bx, monster.position.z - bz) < speed * dt * 0.4) {
+    monster.position.x = _mp.
+    /* ================= V17: ALIGN AND SPEED UP ================= */
+{
+const move2 = (o, dx, dz) => { o.position.x += dx; o.position.z += dz; };
+
+// moves a whole landmark, but leaves the lobby logs alone
+function relocate(inside, dx, dz) {
+  for (const o of scene.children) {
+    const p = o.position, g = o.geometry && o.geometry.parameters;
+    if (o.isMesh && p.y > -0.5 && !(g && g.radiusTop === 0.33) && inside(p.x, p.z)) move2(o, dx, dz);
+  }
+  for (const c of colliders) {
+    if (c.type === 'cyl' && c.r > 0.6) continue;
+    const x = c.type === 'box' ? (c.min.x + c.max.x) / 2 : c.type === 'sphere' ? c.c.x : c.x;
+    const z = c.type === 'box' ? (c.min.z + c.max.z) / 2 : c.type === 'sphere' ? c.c.z : c.z;
+    if (!inside(x, z)) continue;
+    if (c.type === 'sphere') { c.c.x += dx; c.c.z += dz; }
+    else if (c.type === 'cyl') { c.x += dx; c.z += dz; }
+    else for (const v of [c.min, c.max]) { v.x += dx; v.z += dz; }
+  }
+}
+
+// waterfall goes out into the left forest
+relocate((x, z) => Math.hypot(x + 9.5, z - 9.5) < 2.7 || (x < -10.5 && x > -14.5 && z > 10.5 && z < 13.5), -16, -3);
+for (const o of scene.children)
+  if (sheets.some(w => o.material && o.material.map === w.tex)) move2(o, -16, -3);
+fallPath.points.forEach(p => { p.x -= 16; p.z -= 3; });
+fallPath.updateArcLengths();
+
+// tree house goes into the right forest
+relocate((x, z) => Math.abs(x - 10.5) < 2 && Math.abs(z - 10.5) < 2, 15, -4.5);
+
+// cosmetics stand and mirror move inside the lobby
+for (const o of scene.children)
+  if (Math.abs(o.position.x + 12) < 0.01 && Math.abs(o.position.z) <= 2.7) o.position.x += 3;
+for (const c of colliders)
+  if (c.type === 'box' && Math.abs(c.min.x + 12.4) < 0.01 && Math.abs(c.max.z - 3) < 0.01) { c.min.x += 3; c.max.x += 3; }
+for (const o of [mirrors[0], lookSign, micSign]) o.position.x = -10.4;
+
+// pull two mushrooms out of the logs
+for (const [x, z] of [[-5, -11], [4.5, 11.5]])
+  for (const o of scene.children)
+    if (o.position.x === x && o.position.z === z) { o.position.x *= 0.88; o.position.z *= 0.88; }
+
+/* ---- less lag ---- */
+renderer.xr.setFramebufferScaleFactor(0.85);
+mirrors.forEach(m => m.getRenderTarget().setSize(256, 256));
+const lowSphere = new THREE.SphereGeometry(1, 10, 8);
+scene.traverse(o => {
+  if (o.geometry === SPHERE && Math.max(o.scale.x, o.scale.y, o.scale.z) < 0.1) o.geometry = lowSphere;
+  if (o.isInstancedMesh) o.count = Math.floor(o.count / 2);
+});
+const forest = scene.children.filter(o => {
+  const x = Math.abs(o.position.x), g = o.geometry && o.geometry.parameters;
+  return o.isMesh && o.visible && x > 18 && x < 47 && o.position.y < 12 && !(g && g.width > 5);
+});
+
+const last = animateScenery;
+animateScenery = (t, dt) => {
+  last(t, dt);
+  mist.forEach(m => move2(m, -16, -3));
+  if (roarGain) roarGain.gain.value = 0.12 * Math.max(0, 1 - Math.hypot(headPos.x + 25.5, headPos.z - 6.5) / 11);
+  if (!renderer.xr.isPresenting) return;
+  mirrors.forEach(m => m.visible = headPos.distanceTo(m.position) < 5);
+  for (const o of forest) o.visible = Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 30;
+};
+}if (sidestep <= 0 && Math.hypot(monster.position.x - bx, monster.position.z - bz) < speed * dt * 0.4) {
       sidestep = 0.6; sideDir = Math.random() < 0.5 ? -1 : 1;
     }
     monster.rotation.y = Math.atan2(-_md.x, -_md.z);
