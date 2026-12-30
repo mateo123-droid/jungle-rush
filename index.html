@@ -436,8 +436,8 @@ welcome.position.set(0, 2.7, -3.5);
 scene.add(welcome);
 
 /* ================= COSMETICS ================= */
-const FURS = [0x8a4f24, 0x3a3a40, 0xd9d4cc, 0x3f7fd0, 0xd8589a, 0x56b04a, 0xffc928];
-const FUR_NAMES = ['Brown', 'Night', 'Snow', 'Sky', 'Berry', 'Leaf', 'Gold'];
+const FURS = [0x8a4f24, 0x3a3a40, 0xd9d4cc, 0x3f7fd0, 0xd8589a, 0x56b04a, 0xffc928, 0xff7a1a, 0x8e44ad, 0x20c0b0, 0x1c1c22, 0xe0402c];
+const FUR_NAMES = ['Brown', 'Night', 'Snow', 'Sky', 'Berry', 'Leaf', 'Gold', 'Orange', 'Grape', 'Teal', 'Shadow', 'Lava'];
 const HAT_NAMES = ['No hat', 'Leaf crown', 'Banana hat', 'Explorer', 'Crown', 'Headphones', 'Ninja'];
 const FACE_NAMES = ['No extra', 'Shades', 'Flower'];
 let look = { fur: 0, hat: 0, face: 0 };
@@ -3521,6 +3521,67 @@ animateScenery = (t, dt) => {
   for (const o of extra) o.visible = !vr || Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 38;
 };
 }
+/* ================= V19: MOUNTAIN, CAVE, ICE, PLAYER LIST ================= */
+try {
+const first = scene.children.length;
+
+// climbing mountain with a snowy top (south east)
+[[8, 1.6], [6, 3.2], [4, 4.8], [2, 6.4]].forEach(([w, h]) => addBox(12, h - 0.8, 26, w, 1.6, w, 0x8b9088));
+mesh(scene, new THREE.BoxGeometry(2.1, 0.15, 2.1), 0xf4f8ff, 12, 6.45, 26);
+mesh(scene, new THREE.CylinderGeometry(0.05, 0.05, 1.6, 8), 0x6b4320, 12, 7.2, 26);
+mesh(scene, new THREE.BoxGeometry(0.8, 0.45, 0.04), 0xe0402c, 12.4, 7.75, 26);
+const snow = Array.from({ length: 30 }, (_, i) => ball(scene, glow(0xffffff), 8 + (i * 1.7) % 8, 3 + (i * 0.9) % 6, 22 + (i * 2.3) % 8, 0.04));
+
+// crystal cave (north west), open on the east side
+addBox(-16, 2, -32.5, 0.6, 4, 11, 0x5a5f66);
+addBox(-11, 2, -38, 10, 4, 0.6, 0x5a5f66);
+addBox(-11, 2, -27, 10, 4, 0.6, 0x5a5f66);
+addBox(-11, 4.3, -32.5, 10.6, 0.6, 11.6, 0x4a4f56);
+for (let i = 0; i < 14; i++)
+  ball(scene, glow([0x21d4fd, 0xb06cff, 0x36f0d0][i % 3]), -15.4 + (i % 5) * 2, i % 2 ? 0.35 : 3.8, -37.4 + (i * 3.1) % 10, 0.14, 0.4, 0.14);
+addBox(-12, 1.2, -32.5, 2.4, 0.25, 2.4, 0x6b4320);
+
+// ice rink you slide on (south west)
+const ice = new THREE.Mesh(new THREE.PlaneGeometry(8, 14), new THREE.MeshBasicMaterial({ color: 0xbfefff }));
+ice.rotation.x = -Math.PI / 2;
+ice.position.set(-12, 0.03, 26);
+scene.add(ice);
+
+const slideMove = move;
+move = dt => {
+  const vx = velocity.x, vz = velocity.z;
+  slideMove(dt);
+  const onIce = Math.abs(headPos.x + 12) < 4 && Math.abs(headPos.z - 26) < 7 && rig.position.y + heightOffset < 0.15;
+  if (onIce && !hands.some(h => h.touching)) { velocity.x = vx * 0.995; velocity.z = vz * 0.995; }
+};
+
+// signs
+for (const [text, x, y, z] of [['MOUNTAIN', 7, 2.6, 21], ['CRYSTAL CAVE', -5.6, 4.6, -32.5], ['ICE SLIDE', -12, 2.2, 18.5]]) {
+  const sign = makeSign(2.4, 0.6, [text]);
+  sign.material.side = THREE.DoubleSide;
+  sign.position.set(x, y, z);
+  if (x === -5.6) sign.rotation.y = Math.PI / 2;
+  if (x !== -5.6) sign.rotation.y = Math.PI;
+  scene.add(sign);
+}
+
+// list of who is in your room
+const roster = makeSign(2.4, 1.8, ['PLAYERS']);
+roster.position.set(-4.7, 2.3, 0);
+roster.rotation.y = Math.PI / 2;
+scene.add(roster);
+
+const extra = scene.children.slice(first).filter(o => o !== roster);
+const before19 = animateScenery;
+animateScenery = (t, dt) => {
+  before19(t, dt);
+  snow.forEach(f => { f.position.y -= dt * 0.7; if (f.position.y < 0.1) f.position.y += 8; });
+  const names = Object.entries(net.players).map(([id, p]) => (id === net.id ? myName + ' (you)' : p.name) + (netGame() && game.it.includes(id) ? ' IT' : ''));
+  roster.setText(['PLAYERS', ...(names.length ? names : [myName + ' (offline)'])]);
+  const vr = renderer.xr.isPresenting;
+  for (const o of extra) o.visible = !vr || Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 38;
+};
+} catch (e) { showError('New areas did not load: ' + e.message); }
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
