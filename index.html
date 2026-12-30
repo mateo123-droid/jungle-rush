@@ -3385,9 +3385,7 @@ for (const o of scene.children) {
 
 for (const s of [-1, 1]) {
   addBox(s * 31.5, -1, 0, 29, 2, 128, 0x4f8f34);         // floor
-  addBox(s * 46, 4, 0, 1, 8, 129, 0x236b2c);             // far wall
-  addBox(s * 23, 4, 64, 46, 8, 1, 0x236b2c);             // end walls
-  addBox(s * 23, 4, -64, 46, 8, 1, 0x236b2c);
+  addBox(s * 46.5, 4, -19, 1, 8, 263, 0x236b2c);             // far wall
 
   // tall trees with platforms
   for (let i = 0; i < 4; i++) for (let k = 0; k < 7; k++) {
@@ -3592,11 +3590,94 @@ bleed = (p, n) => {
   if (n >= 60) slamImpact(p);
 };
 }
+/* ================= V22: CITY, CANYON, UNDERGROUND ================= */
+try {
+const first = scene.children.length;
+addBox(0, -1, 88, 92, 2, 48, 0x4f8f34);
+addBox(0, -1, -107, 92, 2, 86, 0x4f8f34);
+addBox(0, 4, 112.5, 93, 8, 1, 0x236b2c);
+const flat = (w, d, x, z, color) => mesh(scene, new THREE.BoxGeometry(w, 0.02, d), color, x, 0.02, z);
+const signAt = (text, x, y, z, turn) => {
+  const s = makeSign(4, 1, [text]);
+  s.material.side = THREE.DoubleSide;
+  s.position.set(x, y, z);
+  s.rotation.y = turn;
+  scene.add(s);
+};
+
+// ---- city: climb the buildings and jump between roofs ----
+flat(92, 46, 0, 88, 0x55585e);
+for (let z = 68; z < 110; z += 5) flat(0.3, 2.4, 0, z, 0xffd23f);
+const windowMat = glow(0xffe9a0), windowGeo = new THREE.PlaneGeometry(0.9, 1.1);
+[-30, -14, 14, 30].forEach((x, i) => [74, 89, 104].forEach((z, k) => {
+  const h = 4 + ((i * 3 + k * 5) % 9);
+  addBox(x, h / 2, z, 8, h, 8, [0xa85b4a, 0x6d7f99, 0x8d8577, 0x4f7a78][(i + k) % 4]);
+  addBox(x, h + 0.15, z, 8.8, 0.3, 8.8, 0x44464c);
+  for (let y = 1.6; y < h - 0.6; y += 2.2) for (const dx of [-2.2, 0, 2.2]) {
+    const w = new THREE.Mesh(windowGeo, windowMat);
+    w.position.set(x + dx, y, z - 4.02);
+    w.rotation.y = Math.PI;
+    scene.add(w);
+  }
+}));
+for (const x of [-4, 4]) for (const z of [70, 82, 96, 108]) {
+  addTrunk(x, z, 0.1, 3.5);
+  ball(scene, glow(0xfff2b0), x, 3.6, z, 0.25);
+}
+signAt('CITY', 0, 4.5, 66, Math.PI);
+
+// ---- canyon with rope bridges, and snowy mountains ----
+flat(40, 44, 0, -88, 0xc98d52);
+for (let i = 0; i < 6; i++) {
+  const z = -68 - i * 8, bend = Math.sin(i * 1.3) * 4;
+  for (const s of [-1, 1]) {
+    const h = 6 + ((i + (s > 0 ? 1 : 0)) % 3) * 2;
+    addBox(bend + s * 13, h / 2, z, 8, h, 8, i % 2 ? 0xb5623a : 0xa34f30);
+    addBox(bend + s * 8.4, 1.6 + (i % 3), z, 1.6, 0.3, 3, 0xc97b4a);     // ledge
+  }
+  if (i % 2) for (let k = -8; k <= 8; k += 2) addBox(bend + k, 5.6, z, 1.6, 0.2, 1.4, 0x6b4320);
+}
+for (const [x, z] of [[-32, -78], [32, -96], [-34, -104], [34, -70], [-40, 68], [40, 108]]) {
+  [[12, 2.5], [9, 5], [6, 7.5], [3, 10]].forEach(([w, h]) => addBox(x, h - 1.25, z, w, 2.5, w, 0x7d828a));
+  mesh(scene, new THREE.ConeGeometry(2.1, 2, 4), 0xf4f8ff, x, 11, z).rotation.y = Math.PI / 4;
+}
+signAt('CANYON', 0, 7.5, -65, 0);
+
+// ---- underground cavern ----
+flat(92, 38, 0, -131, 0x3a3440);
+addBox(-27, 4.5, -112, 38, 9, 1, 0x4a4450);                  // entrance wall with a gap
+addBox( 27, 4.5, -112, 38, 9, 1, 0x4a4450);
+addBox(0, 7, -112, 16, 4, 1, 0x4a4450);
+addBox(0, 4.5, -150.5, 93, 9, 1, 0x4a4450);
+addBox(0, 9.4, -131, 92, 0.8, 38, 0x2a2530);                 // rock roof
+for (let i = 0; i < 26; i++) {
+  const x = -40 + (i * 17.3) % 80, z = -117 - (i * 7.7) % 30, h = 2 + (i % 4);
+  if (Math.abs(x) < 3) continue;
+  colliders.push({ type: 'cyl', x, z, r: 0.55, y0: 0, y1: h });
+  mesh(scene, new THREE.ConeGeometry(1, h, 8), 0x5d5666, x, h / 2, z);
+  ball(scene, glow([0x21d4fd, 0xb06cff, 0x36f0d0, 0xff4fd8][i % 4]), x + 1.4, 0.5, z + 0.6, 0.2, 0.55, 0.2);
+  mesh(scene, new THREE.ConeGeometry(0.5, 1.6, 7), 0x5d5666, x + 2.5, 8.2, z - 1.5).rotation.x = Math.PI;
+}
+for (let i = 0; i < 7; i++) addBox(-18 + i * 6, 2 + (i % 3) * 0.8, -138, 3, 0.3, 2, 0x6b4320);
+signAt('UNDERGROUND', 0, 4.2, -111.3, 0);
+
+const extra = scene.children.slice(first).map(o => {
+  const g = o.geometry.parameters || {};
+  return { o, reach: 40 + Math.max(g.width || 0, g.depth || 0) / 2 };
+});
+const before22 = animateScenery;
+animateScenery = (t, dt) => {
+  before22(t, dt);
+  sky.position.set(headPos.x, 0, headPos.z);                   // the sky follows you
+  const vr = renderer.xr.isPresenting;
+  for (const e of extra) e.o.visible = !vr || Math.hypot(e.o.position.x - headPos.x, e.o.position.z - headPos.z) < e.reach;
+};
+} catch (e) { showError('City and canyon did not load: ' + e.message); }
 /* ================= V21: A MONSTER IN EVERY AREA ================= */
 try {
 const REACH = 11;   // how far each monster guards
 // mountain, ice slide, crystal cave, lookout tower, west forest, east forest
-const guards = [[12, 19], [-12, 32], [-3, -32], [0, -54], [-31, 0], [31, 0]].map(([x, z]) => {
+const guards = [[12, 19], [-12, 32], [-3, -32], [0, -54], [-31, 0], [31, 0], [0, 89], [0, -88], [0, -131]].map(([x, z]) => {
   const b = makeBeast();
   b.g.scale.setScalar(0.8);
   b.g.children.forEach(o => { if (o.isMesh) o.visible = false; });   // no legs, like the others
