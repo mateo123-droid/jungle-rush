@@ -1262,7 +1262,7 @@ const safe = Math.hypot(headPos.x, headPos.z) < 13 || (Math.abs(headPos.x) < 17 
     const r = Math.hypot(_mp.x, _mp.z) || 1;
     if (r < 6.6) { _mp.x *= 6.6 / r; _mp.z *= 6.6 / r; }    // never enters the treehouse
     monster.position.x = _mp.
-    /* ================= V17: ALIGN AND SPEED UP ================= */
+ /* ================= V17: ALIGN AND SPEED UP ================= */
 {
 const move2 = (o, dx, dz) => { o.position.x += dx; o.position.z += dz; };
 
