@@ -3592,6 +3592,51 @@ bleed = (p, n) => {
   if (n >= 60) slamImpact(p);
 };
 }
+/* ================= V21: A MONSTER IN EVERY AREA ================= */
+try {
+const REACH = 11;   // how far each monster guards
+// mountain, ice slide, crystal cave, lookout tower, west forest, east forest
+const guards = [[12, 19], [-12, 32], [-3, -32], [0, -54], [-31, 0], [31, 0]].map(([x, z]) => {
+  const b = makeBeast();
+  b.g.scale.setScalar(0.8);
+  b.g.children.forEach(o => { if (o.isMesh) o.visible = false; });   // no legs, like the others
+  b.g.position.set(x, 0, z);
+  return { ...b, x, z, wait: 3 };
+});
+
+const oneMonster = updateMonster;
+updateMonster = dt => {
+  oneMonster(dt);
+  for (const m of guards) {
+    if (inFacility) return;
+    const here = Math.hypot(headPos.x - m.x, headPos.z - m.z) < REACH;
+    m.wait = here ? m.wait - dt : 3;                                 // 3 second head start
+    const chasing = here && m.wait <= 0;
+    const tx = chasing ? headPos.x : m.x, tz = chasing ? headPos.z : m.z;
+    const pos = m.g.position, dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
+    if (d > 0.3) {
+      const step = (chasing ? 2.4 : 1.2) * dt;
+      _mp.set(pos.x + dx / d * step, 0.8, pos.z + dz / d * step);
+      resolveSphere(_mp, 0.6);
+      pos.x = _mp.x; pos.z = _mp.z;
+      m.g.rotation.y = Math.atan2(-dx, -dz);
+    }
+    m.claws.forEach((a, i) => a.rotation.x = 0.3 + Math.sin(clock * (chasing ? 9 : 3) + i * Math.PI) * 0.8);
+    if (chasing) watch.setText(['RUN!']);
+    if (chasing && Math.hypot(headPos.x - pos.x, headPos.z - pos.z) < 1.05 && headPos.y < 3.2) {
+      guards.forEach(o => { o.g.position.set(o.x, 0, o.z); o.wait = 3; });
+      enterFacility();
+    }
+  }
+};
+
+const before21 = animateScenery;
+animateScenery = (t, dt) => {
+  before21(t, dt);
+  for (const m of guards)     // only draw the ones close to you, to stay smooth
+    m.g.visible = mode === 'monster' && !inFacility && Math.hypot(headPos.x - m.x, headPos.z - m.z) < 30;
+};
+} catch (e) { showError('Area monsters did not load: ' + e.message); }
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
