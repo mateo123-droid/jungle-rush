@@ -857,88 +857,6 @@ move = dt => {
   }
 };
 
-/* ---------- TWO NEW GAME MODES ---------- */
-const NEW = {
-  crystals: { name: 'CRYSTAL HUNT', spots: [[32, 4], [34, 36], [0, 44], [-32, 38], [-28, 0], [-34, -28], [0, -46], [30, -34], [10, -26], [-20, 24], [8, 17], [-30, -11]] },
-  race: { name: 'SKY RACE', spots: [[14, 0], [32, 0], [32, 22], [18, 34], [0, 34], [-20, 28], [-18, 0], [-10, -12], [12, -18]] }
-};
-const gems = NEW.crystals.spots.map(([x, z]) => {
-  const g = new THREE.Group();
-  mesh(g, new THREE.OctahedronGeometry(0.28), 0).material = gemMats[1];
-  ball(g, additive(0xd08cff, 0.3), 0, 0, 0, 0.5);
-  mesh(g, new THREE.CylinderGeometry(0.06, 0.06, 14, 8), 0, 0, 7.5, 0).material = additive(0xd08cff, 0.25);
-  g.position.set(x, 1.1, z);
-  g.visible = false;
-  scene.add(g);
-  return g;
-});
-const hoops = NEW.race.spots.map(([x, z], i) => {
-  const next = NEW.race.spots[(i + 1) % NEW.race.spots.length];
-  const g = new THREE.Group();
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true });
-  g.add(new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.09, 8, 36), ringMat));
-  const beacon = mesh(g, new THREE.CylinderGeometry(0.1, 0.1, 14, 8), 0, 0, 8, 0);
-  beacon.material = additive(0xffd23f, 0.3);
-  const n = makeSign(0.6, 0.4, [String(i + 1)]);
-  n.material.side = THREE.DoubleSide;
-  n.position.y = 1.5;
-  g.add(n);
-  g.position.set(x, 1.5, z);
-  const [px, pz] = NEW.race.spots[(i + NEW.race.spots.length - 1) % NEW.race.spots.length];
-  g.rotation.y = Math.atan2(next[0] - px, next[1] - pz);
-  g.visible = false;
-  scene.add(g);
-  return { g, ringMat, beacon };
-});
-let playTime = 0, count = 0, done = false, wait = 4;
-const startV28 = startMode;
-startMode = m => {
-  startV28(m);
-  if (mode !== m) return;
-  gems.forEach(g => g.visible = m === 'crystals');
-  hoops.forEach(h => h.g.visible = m === 'race');
-  playTime = count = 0; done = false; wait = 4;
-  if (NEW[m]) announce(NEW[m].name + '!');
-};
-const touch = (p, r) => headPos.distanceTo(p) < r || hands.some(h => h.ctrl && h.pos.distanceTo(p) < r);
-function finish() {
-  done = true;
-  const key = 'jungleRushBest_' + mode, old = load(key);
-  if (!old || playTime < old) { save(key, playTime); announce('NEW BEST TIME!'); } else announce('YOU DID IT!');
-  fanfare();
-  hands.forEach(h => pulse(h, 1, 400));
-}
-const modesV28 = updateModes;
-updateModes = dt => {
-  if (!NEW[mode]) return modesV28(dt);
-  tickGore(dt);
-  const race = mode === 'race', total = race ? hoops.length : gems.length;
-  if (wait > 0) {
-    const before = Math.ceil(wait);
-    wait -= dt;
-    const now = Math.max(0, Math.ceil(wait));
-    if (now !== before) { announce(now > 0 ? String(now) : 'GO!'); tone(now > 0 ? 500 : 900, now > 0 ? 500 : 900, 0.2, 'square', 0.12); }
-  } else if (!done) {
-    playTime += dt;
-    if (race) {
-      if (headPos.distanceTo(hoops[count].g.position) < 1.3) { count++; tone(700, 1300, 0.2, 'sine', 0.25); hands.forEach(h => pulse(h, 0.8, 100)); }
-    } else for (const g of gems) if (g.visible && touch(g.position, 0.6)) { g.visible = false; count++; tone(900, 1800, 0.25, 'triangle', 0.25); hands.forEach(h => pulse(h, 0.8, 100)); }
-    if (count === total) finish();
-  }
-  if (race) hoops.forEach((h, i) => {
-    h.g.visible = !done && i >= count && i < count + 2;
-    h.ringMat.opacity = i === count ? 1 : 0.3;
-    h.beacon.visible = i === count;
-  });
-  const best = load('jungleRushBest_' + mode);
-  const rows = [NEW[mode].name, done ? 'FINISHED IN ' + playTime.toFixed(1) + 's' : count + ' / ' + total + '   ' + playTime.toFixed(1) + 's', best ? 'Best: ' + best.toFixed(1) + 's' : race ? 'Follow the light' : 'Follow the purple lights'];
-  board.setText(rows);
-  lobbyBoard.setText(rows);
-  watch.setText([done ? 'WIN' : count + '/' + total]);
-};
-addButton(-1.9, 0.7, -18.4, 'CRYSTAL HUNT', 0xb06cff, () => startMode('crystals'));
-addButton(1.9, 0.7, -18.4, 'SKY RACE', 0xffd23f, () => startMode('race'));
-
 /* ---------- ANIMATE IT ALL ---------- */
 const _nn = V();
 const sceneryV28 = animateScenery;
@@ -948,7 +866,6 @@ animateScenery = (t, dt) => {
   for (const w of world) w.g.visible = !vr || (!inFacility && Math.hypot(headPos.x - w.x, headPos.z - w.z) < w.reach);
   gemMats.forEach((m, i) => m.emissiveIntensity = 0.4 + Math.sin(t * 2 + i * 1.6) * 0.2);
   twinkles.material.opacity = 0.55 + Math.sin(t * 5) * 0.4;
-  gems.forEach((g, i) => { g.children[0].rotation.y += dt * 2; g.position.y = 1.1 + Math.sin(t * 2 + i) * 0.1; });
   flame.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 9 + i * 2) * 0.2, 1));
   embers.forEach((e, i) => { const k = (t * 0.5 + i / 14) % 1; e.position.set(-6 + Math.sin(i * 5 + t) * k * 0.4, 0.4 + k * 2, -7 + Math.cos(i * 3 + t) * k * 0.4); });
   if (!rider && rode > 0) { rode = Math.max(0, rode - 14 * dt); handle.position.copy(A).addScaledVector(along, rode); }
