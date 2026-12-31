@@ -107,7 +107,7 @@ for (const [px, pz, top] of [[26, 40, 4], [40, 32, 5]]) {
     box(px, i * 2 + 1, pz, w, 2, w, i % 2 ? STONE : 0x7d828a);
     box(px - w / 2 - 0.3, i * 2 + 1.2, pz + (i % 3 - 1) * 1.2, 0.7, 0.2, 1.2, DARK);   // climbing holds
   }
-  mesh(scene, new THREE.ConeGeometry(1.2, 1.4, 4), 0xf4f8ff, px, top * 2 + 0.7, pz);
+  mesh(scene, new THREE.ConeGeometry(1.2, 1.4, 4), 0x7d828a, px, top * 2 + 0.7, pz);
 }
 bridge([26, 8, 40], [40, 8, 32]);
 
@@ -323,7 +323,7 @@ animateScenery = (t, dt) => {
   fallers.visible = !inFacility;
 };
 } catch (e) { showError('Extra details did not load: ' + e.message); }
-/* ================= V26: HUGE TAG MAP, SNOW, SUNSETS AND NIGHT ================= */
+/* ================= V26: HUGE TAG MAP, SUNSETS AND NIGHT ================= */
 try {
 // take down the old west, north and south walls
 const isWall = (w, h, d) => h === 8 && (w === 100 || (d === 132 && w === 1));
@@ -335,8 +335,8 @@ scene.children.filter(o => { const p = o.geometry?.parameters; return p && isWal
 
 addBox(-100, -1, 0, 100, 2, 300, 0x4f8f34);                 // west jungle
 addBox(0, -1, 108, 100, 2, 84, 0x4f8f34);                   // south jungle
-addBox(0, -1, -108, 100, 2, 84, 0xeef4ff);                  // north snow land
-mesh(scene, new THREE.BoxGeometry(100, 0.02, 84), 0xeef4ff, -100, 0.012, -108);
+addBox(0, -1, -108, 100, 2, 84, 0x4f8f34);                  // north jungle
+mesh(scene, new THREE.BoxGeometry(100, 0.02, 84), 0x4f8f34, -100, 0.012, -108);
 for (const z of [-150, 150]) addBox(-50, 4, z, 200, 8, 1, 0x236b2c);
 addBox(-150, 4, 0, 1, 8, 300, 0x236b2c);
 for (const z of [-108, 108]) addBox(49.5, 4, z, 1, 8, 84, 0x236b2c);
@@ -347,10 +347,10 @@ const spots = [];
 for (let x = -135; x <= 40; x += 25) for (let z = -135; z <= 135; z += 27)
   if (x < -62 || Math.abs(z) > 80) spots.push([x, z]);
 spots.forEach(([x, z], i) => {
-  const snowy = z < -66, kind = i % 4, rock = snowy ? 0xb9d4ee : 0x6f747a;
+  const kind = i % 4, rock = 0x6f747a;
   if (kind === 0) {                                          // tree fort with steps
     addTrunk(x, z, 1, 9);
-    ball(scene, snowy ? 0xf4f8ff : 0x2f9e3a, x, 10, z, 3.5, 2.2, 3.5);
+    ball(scene, 0x2f9e3a, x, 10, z, 3.5, 2.2, 3.5);
     addBox(x, 4, z, 6, 0.3, 6, 0xa4703c);
     for (let k = 0; k < 4; k++) addBox(x + 7 - k, 0.8 + k * 0.85, z + 3.8, 1.2, 0.25, 1.6, 0x6b4320);
   } else if (kind === 1) {                                   // jump blocks
@@ -363,7 +363,7 @@ spots.forEach(([x, z], i) => {
     for (let k = 0; k < 3; k++) {
       const tx = x + Math.cos(k * 2.1) * 5, tz = z + Math.sin(k * 2.1) * 5;
       addTrunk(tx, tz, 0.6, 7);
-      mesh(scene, new THREE.ConeGeometry(2.4, 4, 8), snowy ? 0xf4f8ff : 0x25662c, tx, 8, tz);
+      mesh(scene, new THREE.ConeGeometry(2.4, 4, 8), 0x25662c, tx, 8, tz);
     }
   }
 });
@@ -379,24 +379,12 @@ const keys = [   // time, horizon, top, sunlight, brightness
 const horizon = C(0), top = C(0);
 const sunBall = ball(scene, glow(0xffd25a), 0, 0, 0, 4), moonBall = ball(scene, glow(0xdfe8ff), 0, 0, 0, 3);
 
-// falling snow around you in the snow land
-const flakeGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 700 }, () => V(Math.random() * 30 - 15, Math.random() * 12, Math.random() * 30 - 15)));
-const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07 }));
-flakes.frustumCulled = false;
-scene.add(flakes);
-
 let day = 55;                                               // starts just before sunset
 const prevBig = animateScenery;
 animateScenery = (t, dt) => {
   prevBig(t, dt);
   const vr = renderer.xr.isPresenting;
   for (const o of far) o.visible = !vr || Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 50;
-  flakes.visible = !inFacility && headPos.z < -66;
-  flakes.position.set(headPos.x, 0, headPos.z);
-  const p = flakeGeo.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, (p.getY(i) - dt * 1.2 + 12) % 12);
-  p.needsUpdate = true;
-
   day = (day + dt) % 240;
   const scary = mode === 'monster';
   sunBall.visible = moonBall.visible = !scary && !inFacility;
