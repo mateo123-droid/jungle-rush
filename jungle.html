@@ -9,8 +9,28 @@ for (let i = colliders.length - 1; i >= 0; i--) if (oldCol.has(colliders[i])) co
 const first = scene.children.length;
 const GRASS = 0x4f8f34, WOOD = 0xa4703c, DARK = 0x6b4320, BARK = 0x7a4a24, STONE = 0x6f747a, CAVE = 0x4a4450, LEAF = 0x2f9e3a;
 const box = addBox;
-const leaves = (x, y, z, r) => ball(scene, LEAF, x, y, z, r, r * 0.55, r);
-const tree = (x, z, r, h) => { addTrunk(x, z, r, h); leaves(x, h + 0.5, z, r * 3.2); };
+const clump = new THREE.IcosahedronGeometry(1, 1);
+const greens = [0x2f7d32, LEAF, 0x4cab3f].map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+let seed = 0;
+const leaves = (x, y, z, r) => {
+  for (let i = 0; i < 4; i++) {
+    const a = seed++ * 2.4, m = new THREE.Mesh(clump, greens[seed % 3]);
+    m.position.set(x + (i ? Math.cos(a) * r * 0.6 : 0), y + (i ? (i % 2) * r * 0.2 - r * 0.1 : r * 0.3), z + (i ? Math.sin(a) * r * 0.6 : 0));
+    m.scale.set(r * 0.7, r * 0.45, r * 0.7);
+    m.rotation.set(a, a * 2, 0);
+    scene.add(m);
+  }
+};
+const tree = (x, z, r, h) => {
+  addTrunk(x, z, r, h);
+  leaves(x, h + 0.5, z, r * 3.2);
+  for (let i = 0; i < 3; i++) {                                   // roots
+    const a = i * 2.1 + x;
+    const root = mesh(scene, new THREE.ConeGeometry(r * 0.45, r * 2.2, 6), BARK, x + Math.cos(a) * r, r * 0.7, z + Math.sin(a) * r);
+    root.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+  }
+  mesh(scene, new THREE.CylinderGeometry(0.035, 0.035, h * 0.45, 5), 0x3f7d1f, x + r * 2, h * 0.75, z + r);   // vine
+};
 const label = (text, x, y, z) => {
   const s = makeSign(3, 0.7, [text]);
   s.material.side = THREE.DoubleSide;
@@ -125,12 +145,42 @@ for (const [x, y, z] of [[-40, 1.5, -33], [-33, 2.6, -31], [-27, 1.8, -34]]) box
 // giant trees filling the gaps
 for (const [x, z] of [[-14, -30], [14, -26], [-12, -50], [12, -56], [-28, -52], [-44, -50], [44, -56], [-16, 26], [16, 24], [-44, 18], [44, 16], [44, -14], [-18, 58], [18, 56], [42, 56], [-44, 60], [-18, -14], [18, 40]]) tree(x, z, 0.9, 10);
 
+// rock and mud textures, warmer sunlight
+const speckle = colors => g => {
+  for (let i = 0; i < 700; i++) {
+    g.fillStyle = colors[i % colors.length];
+    g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 6, 0, 7); g.fill();
+  }
+};
+const rockMap = drawTex('#c8c8c8', speckle(['#ffffff', '#8a8a8a', '#b0b0b0', '#e4e4e4']), 3, 2);
+for (const c of [STONE, 0x7d828a, CAVE, 0x2a2530, 0x9a7048, 0x5a4326]) { mat(c).map = rockMap; mat(c).needsUpdate = true; }
+sun.color.setHex(0xffd59a);
+sun.intensity = 2;
+
 // only draw what is close, and add fog in the swamp
 const extra = scene.children.slice(first).map(o => {
   o.geometry.computeBoundingSphere();
   const s = o.geometry.boundingSphere;
   return { o, c: s.center.clone().multiply(o.scale).add(o.position), reach: 40 + s.radius * Math.max(o.scale.x, o.scale.z) };
 });
+// ferns and tall grass
+const plant = (geo, color, count, height) => {
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }), count), o = new THREE.Object3D();
+  for (let i = 0; i < count; i++) {
+    let x = (Math.random() - 0.5) * 94, z = (Math.random() - 0.5) * 126;
+    if (Math.hypot(x, z) < 14) x += x < 0 ? -16 : 16;
+    const k = 0.6 + Math.random();
+    o.position.set(x, height * k / 2, z);
+    o.rotation.y = Math.random() * 6;
+    o.scale.setScalar(k);
+    o.updateMatrix();
+    m.setMatrixAt(i, o.matrix);
+  }
+  scene.add(m);
+};
+plant(new THREE.ConeGeometry(0.45, 0.6, 6, 1, true), 0x3a9a3a, 500, 0.6);
+plant(new THREE.ConeGeometry(0.08, 0.8, 4), 0x6fbf45, 900, 0.8);
+
 const prevMap = animateScenery;
 animateScenery = (t, dt) => {
   prevMap(t, dt);
