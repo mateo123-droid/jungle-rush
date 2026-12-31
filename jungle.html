@@ -516,7 +516,7 @@ for (let i = 0; i < 18; i++) bugs.push(ball(temple, glow(0xfff27a), Math.sin(i *
 const OWNER_PRINT = '3d318a0045d9f41e39a5eb94de018920348814545adef1cbfdf4fc22a8cc8eae';
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
   .map(b => b.toString(16).padStart(2, '0')).join('');
-const MOD_PRINT = '124669edc24a6d67059492f3dc0cc5cb20840a768011fe9cec778d797d15e315';
+const MOD_PRINT = '68ccde9bec4f09f8c85e684eeb3d41e7c894e69e9a879f9b5798541d066f531a';
 const rankFor = print => print === OWNER_PRINT ? 'owner' : print === MOD_PRINT ? 'mod' : '';
 const checked = new Map();                     // token -> 'owner', 'mod' or ''
 const rank = token => {
