@@ -2,34 +2,149 @@
 <meta charset="utf-8">
 <body>Loading the new jungle...
 <script type="text/plain" id="map">
-/* ================= V24: ONE BIG CONNECTED JUNGLE ================= */
+/* ================= NEW MAP: HOLLOW HEART JUNGLE ================= */
+let mapBlocked = () => false;
 try {
 oldMap.forEach(o => scene.remove(o));
 for (let i = colliders.length - 1; i >= 0; i--) if (oldCol.has(colliders[i])) colliders.splice(i, 1);
-const first = scene.children.length;
-const GRASS = 0x4f8f34, WOOD = 0xa4703c, DARK = 0x6b4320, BARK = 0x7a4a24, STONE = 0x6f747a, CAVE = 0x4a4450, LEAF = 0x2f9e3a;
-const box = addBox;
-const clump = new THREE.IcosahedronGeometry(1, 1);
-const greens = [0x2f7d32, LEAF, 0x4cab3f].map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
-let seed = 0;
-const leaves = (x, y, z, r) => {
-  for (let i = 0; i < 4; i++) {
-    const a = seed++ * 2.4, m = new THREE.Mesh(clump, greens[seed % 3]);
-    m.position.set(x + (i ? Math.cos(a) * r * 0.6 : 0), y + (i ? (i % 2) * r * 0.2 - r * 0.1 : r * 0.3), z + (i ? Math.sin(a) * r * 0.6 : 0));
-    m.scale.set(r * 0.7, r * 0.45, r * 0.7);
-    m.rotation.set(a, a * 2, 0);
-    scene.add(m);
+
+/* ---------- textures and materials ---------- */
+const dots = (colors, n, min, max) => g => {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = colors[i % colors.length];
+    g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, min + Math.random() * (max - min), 0, 7); g.fill();
   }
 };
-const tree = (x, z, r, h) => {
-  addTrunk(x, z, r, h);
-  leaves(x, h + 0.5, z, r * 3.2);
-  for (let i = 0; i < 3; i++) {                                   // roots
-    const a = i * 2.1 + x;
-    const root = mesh(scene, new THREE.ConeGeometry(r * 0.45, r * 2.2, 6), BARK, x + Math.cos(a) * r, r * 0.7, z + Math.sin(a) * r);
-    root.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+const surface = (base, draw, scale, flat) => {
+  const m = new THREE.MeshLambertMaterial({ map: drawTex(base, draw, 1, 1), vertexColors: true, flatShading: !!flat });
+  m.userData.size = scale;                       // metres covered by one copy of the texture
+  return m;
+};
+const M = {
+  grass: surface('#4f8f34', g => { dots(['#438029', '#5c9e3b', '#66a841'], 500, 2, 9)(g); scribble(['#7fbf4c', '#3c7526', '#93c95a'], 900, 9, 2, 1.4)(g); }, 4),
+  dirt:  surface('#8a6440', dots(['#745232', '#9c764e', '#60442a', '#b08a5c'], 800, 1, 7), 3),
+  rock:  surface('#7f858a', g => { dots(['#6b7176', '#949a9f', '#5a6065'], 500, 2, 14)(g); scribble(['#4a4f54', '#aab0b4'], 60, 40, 2, 3)(g); }, 3, true),
+  cave:  surface('#5d5468', g => { dots(['#4a4256', '#6f6580', '#3b3446'], 600, 2, 13)(g); scribble(['#2c2634'], 40, 45, 3, 3)(g); }, 3, true),
+  bark:  surface('#7a4a24', scribble(['#5a3416', '#96602f', '#47260f', '#a9713c'], 700, 60, 5, 0.12), 2),
+  wood:  surface('#a4703c', g => { scribble(['#b9854d', '#8a5a2c'], 500, 30, 2, 0.1)(g); g.fillStyle = '#4c2f17'; for (let x = 0; x < 256; x += 51) g.fillRect(x, 0, 4, 256); }, 1.6),
+  moss:  surface('#5f8f3a', dots(['#4d7a2c', '#74a848', '#82864a'], 700, 2, 8), 2),
+  leafA: surface('#2f7d32', dots(['#256628', '#3f9540', '#52aa48'], 500, 3, 12), 1.5, true),
+  leafB: surface('#38963a', dots(['#2c7c2e', '#57b347', '#6cc253'], 500, 3, 12), 1.5, true),
+  blade: surface('#6fbf45', dots(['#5aa836', '#8ed35c'], 200, 3, 10), 1)
+};
+M.blade.side = THREE.DoubleSide;
+
+/* ---------- collision (every solid thing is a box, pole or ball) ---------- */
+const solidBox = (x, y, z, w, h, d) => colliders.push({ type: 'box', min: V(x - w/2, y - h/2, z - d/2), max: V(x + w/2, y + h/2, z + d/2) });
+const solidPole = (x, z, r, y0, y1) => colliders.push({ type: 'cyl', x, z, r, y0, y1 });
+const solidBall = (x, y, z, r) => colliders.push({ type: 'sphere', c: V(x, y, z), r });
+
+/* ---------- gather shapes, then glue them together so the Quest draws very little ---------- */
+const parts = new Map(), O = new THREE.Object3D(), CHUNK = 30;
+function put(geo, m, x, y, z, o = {}) {
+  O.position.set(x, y, z);
+  if (o.q) O.quaternion.copy(o.q); else O.rotation.set(...(o.rot || [0, 0, 0]));
+  O.scale.set(...(o.scale || [1, 1, 1]));
+  O.updateMatrix();
+  const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(O.matrix);
+  const key = o.always ? 'all' : Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
+  if (!parts.has(key)) parts.set(key, new Map());
+  const byMat = parts.get(key);
+  if (!byMat.has(m)) byMat.set(m, []);
+  byMat.get(m).push(g);
+}
+const lamps = [], lampMats = {};
+const lampMat = c => lampMats[c] || (lampMats[c] = glow(c));
+const lamp = (x, y, z, color, reach = 6, size = 0.16) => {
+  ball(scene, lampMat(color), x, y, z, size, size * 1.3, size);
+  lamps.push({ x, y, z, c: new THREE.Color(color), reach });
+};
+
+/* ---------- building blocks ---------- */
+const block = (m, x, y, z, w, h, d, o) => {
+  solidBox(x, y, z, w, h, d);
+  put(new THREE.BoxGeometry(w, h, d, Math.ceil(w / 2), Math.ceil(h / 2), Math.ceil(d / 2)), m, x, y, z, o);
+};
+const bumpy = (geo, amount) => {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 1 + amount * Math.sin(x * 5.1 + y * 2.3) * Math.sin(y * 4.3 - z * 3.1) * Math.cos(z * 4.7 + x * 1.9);
+    p.setXYZ(i, x * k, y, z * k);
   }
-  mesh(scene, new THREE.CylinderGeometry(0.035, 0.035, h * 0.45, 5), 0x3f7d1f, x + r * 2, h * 0.75, z + r);   // vine
+  geo.computeVertexNormals();
+  return geo;
+};
+const pillar = (m, x, z, r, y0, y1, rough = 0, cap, o) => {        // round column with a flat top
+  solidPole(x, z, r, y0, y1);
+  put(bumpy(new THREE.CylinderGeometry(r, r * 1.04, y1 - y0, Math.max(8, Math.round(r * 5)), Math.max(1, Math.round((y1 - y0) / 1.2))), rough), m, x, (y0 + y1) / 2, z, o);
+  if (cap) put(new THREE.CylinderGeometry(r * 0.97, r * 0.97, 0.06, Math.max(8, Math.round(r * 5))), cap, x, y1 - 0.02, z, o);
+};
+const rockShape = new THREE.IcosahedronGeometry(1, 2);
+const boulder = (x, y, z, r, m = M.rock) => {
+  solidBall(x, y, z, r);
+  put(bumpy(rockShape.clone(), 0.09), m, x, y, z, { rot: [0, x * 3 + z, 0], scale: [r, r, r] });
+};
+const hill = (x, z, foot, h, m = M.grass) => {                     // smooth mound you can run up
+  const R = (foot * foot + h * h) / (2 * h);
+  solidBall(x, h - R, z, R);
+  put(new THREE.SphereGeometry(R, 36, 7, 0, Math.PI * 2, 0, Math.acos((R - h) / R)), m, x, h - R, z);
+};
+const hold = (x, y, z, m = M.wood, w = 0.5) => block(m, x, y, z, w, 0.18, w);
+const spiral = (x, z, r, y0, y1, turn = 0, m = M.wood) => {        // climbing holds around a trunk or peak
+  for (let y = y0, i = 0; y <= y1; y += 0.75, i++) {
+    const a = turn + i * 0.75;
+    hold(x + Math.cos(a) * r, y, z + Math.sin(a) * r, m);
+  }
+};
+const clumps = new THREE.IcosahedronGeometry(1, 1);
+const ladder = (x, z, y0, y1) => {                                  // pole with rungs, goes past the rim
+  vine(x, z, y0, y1);
+  for (let y = y0 + 0.9, i = 0; y < y1 - 0.3; y += 0.8, i++) hold(x + (i % 2 ? 0.22 : -0.22), y, z, M.wood, 0.34);
+};
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const leaves = (x, y, z, r) => {
+  for (let i = 0; i < 4; i++) {
+    const a = i * 2.1 + x, out = i ? r * 0.65 : 0;
+    put(clumps, i % 2 ? M.leafA : M.leafB, x + Math.cos(a) * out, y + (i ? (i % 2) * r * 0.25 - r * 0.1 : r * 0.35), z + Math.sin(a) * out,
+      { rot: [a, a * 2, 0], scale: [r * 0.72, r * 0.45, r * 0.72] });
+  }
+};
+const UPV = V(0, 1, 0);
+const branch = (a, b, r = 0.45) => {                               // a = and b = the walking surface at each end
+  const A = V(a[0], a[1] - r, a[2]), B = V(b[0], b[1] - r, b[2]), len = A.distanceTo(B), n = Math.ceil(len / (r * 0.9));
+  for (let i = 0; i <= n; i++) { const p = A.clone().lerp(B, i / n); solidBall(p.x, p.y, p.z, r); }
+  const q = new THREE.Quaternion().setFromUnitVectors(UPV, B.clone().sub(A).normalize());
+  const mid = A.clone().lerp(B, 0.5);
+  put(new THREE.CylinderGeometry(r, r, len, 9, Math.ceil(len / 3)), M.bark, mid.x, mid.y, mid.z, { q });
+  for (let i = 1; i < len / 3.5; i++) {                              // leaf tufts hanging under it
+    const p = A.clone().lerp(B, i * 3.5 / len);
+    put(clumps, i % 2 ? M.leafA : M.leafB, p.x, p.y - r, p.z, { rot: [i, i, 0], scale: [0.7, 0.35, 0.7] });
+  }
+};
+const vine = (x, z, y0, y1) => {                                   // grab and climb
+  solidPole(x, z, 0.09, y0, y1);
+  put(new THREE.CylinderGeometry(0.06, 0.06, y1 - y0, 6), M.moss, x, (y0 + y1) / 2, z);
+  for (let y = y0 + 0.5; y < y1; y += 1.1) put(clumps, M.leafB, x, y, z, { rot: [y, y, 0], scale: [0.18, 0.07, 0.12] });
+};
+const tree = (x, z, r, h, vines = true) => {
+  pillar(M.bark, x, z, r, 0, h, 0.07);
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.57 + x;
+    put(new THREE.ConeGeometry(r * 0.45, r * 2.4, 6), M.bark, x + Math.cos(a) * r, r * 0.7, z + Math.sin(a) * r, { rot: [Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6] });
+  }
+  leaves(x, h + 0.4, z, r * 3.1);
+  if (vines) vine(x + r * 1.9, z + r * 0.8, 0.8, h - 0.5);
+};
+const flat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity });
+const water = (x, z, w, d, y, color = 0x55c8e8) => {
+  const tex = drawTex('#3fb4e0', scribble(['#ffffff', '#bfefff', '#7fd4f5'], 160, 30, 2, 0.6), w / 5, d / 5);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity: 0.75, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y, z);
+  scene.add(m);
+  return tex;
 };
 const label = (text, x, y, z) => {
   const s = makeSign(3, 0.7, [text]);
@@ -37,160 +152,293 @@ const label = (text, x, y, z) => {
   s.position.set(x, y, z);
   s.rotation.y = Math.atan2(-x, -z);
   scene.add(s);
+  pillar(M.bark, x, z - 0.001, 0.07, 0, y - 0.35);
 };
-const pool = (x, z, w, d, color, y) => {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 }));
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(x, y, z);
-  scene.add(m);
-};
-// a walkway of planks between two points, flat or sloped, with rope rails
-const bridge = (a, b) => {
-  const A = V(...a), B = V(...b), n = Math.ceil(Math.max(A.distanceTo(B) / 1.1, Math.abs(B.y - A.y) / 0.45));
-  for (let i = 0; i <= n; i++) { const p = A.clone().lerp(B, i / n); box(p.x, p.y, p.z, 1.5, 0.2, 1.5, DARK); }
-  for (const s of [-0.75, 0.75]) {
-    const side = V(B.z - A.z, 0, A.x - B.x).setLength(s); side.y = 0.8;
-    const rope = new THREE.TubeGeometry(new THREE.LineCurve3(A.clone().add(side), B.clone().add(side)), 1, 0.04, 5);
-    mesh(scene, rope, 0xc9a86a);
+
+/* ---------- ground, with real holes for the river and the underground ---------- */
+const X0 = -60, X1 = 49.5, Z0 = -68, Z1 = 68;
+const SHAFTS = [[18, -48], [40, -58], [30, -61]];
+const RIVER = [[-24, 16, 47, 52], [-8, 8, 52, 58]];
+const holes = [...RIVER, ...SHAFTS.map(([x, z]) => [x - 1.3, x + 1.3, z - 1.3, z + 1.3])];
+const cuts = (a, b, i, j) => [...new Set([a, b, ...holes.flatMap(h => [h[i], h[j]])])].sort((p, q) => p - q);
+const zs = cuts(Z0, Z1, 2, 3), xs = cuts(X0, X1, 0, 1);
+for (let j = 0; j < zs.length - 1; j++) {
+  let start = null;
+  for (let i = 0; i < xs.length; i++) {
+    const mx = (xs[i] + xs[i + 1]) / 2, mz = (zs[j] + zs[j + 1]) / 2;
+    const solid = i < xs.length - 1 && !holes.some(h => mx > h[0] && mx < h[1] && mz > h[2] && mz < h[3]);
+    if (solid && start === null) start = xs[i];
+    if (!solid && start !== null) {
+      block(M.grass, (start + xs[i]) / 2, -0.5, mz, xs[i] - start, 1, zs[j + 1] - zs[j], { always: true });
+      start = null;
+    }
   }
-};
-
-// floor and jungle border
-box(0, -1, 0, 100, 2, 132, GRASS);
-for (const s of [-1, 1]) { box(s * 49.5, 4, 0, 1, 8, 132, 0x236b2c); box(0, 4, s * 66, 100, 8, 1, 0x236b2c); }
-
-// paths: out from spawn, then a loop joining the areas
-const path = (ax, az, bx, bz) => {
-  const m = mesh(scene, new THREE.BoxGeometry(2.4, 0.012, Math.hypot(bx - ax, bz - az)), 0x9a7048, (ax + bx) / 2, 0.006, (az + bz) / 2);
-  m.rotation.y = Math.atan2(bx - ax, bz - az);
-};
-const spots = [[32, 0], [32, 36], [0, 44], [-32, 36], [-28, 0], [-34, -28], [0, -46], [30, -34]];
-spots.forEach((p, i) => { const q = spots[(i + 1) % spots.length]; path(p[0], p[1], q[0], q[1]); });
-for (const [x, z] of [[32, 0], [32, 36], [0, 44], [-32, 36], [-28, 0]]) path(0, 0, x, z);
-path(9, -10, 30, -34); path(-9, -10, -28, 0);
-
-// 1. SPAWN: open wooden pavilion with a roof deck
-for (const [x, z] of [[4.8, 11.5], [11.5, 4.8]]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) addTrunk(x * sx, z * sz, 0.45, 6);
-box(0, 6.15, 0, 24, 0.3, 24, WOOD);
-box(-2, 2, 14.85, 8, 4, 0.5, WOOD);                               // wall for the vent and score board
-for (const x of [-3, 3]) for (const z of [-3, 3]) ball(scene, glow(0xffd27a), x, 5.7, z, 0.2, 0.28, 0.2);
-for (const [t, x, z] of [['TREE VILLAGE', 14, 0], ['MOUNTAIN', 12, 13], ['WATERFALL', 1, 17], ['SWAMP', -12, 13], ['CAVES', -15, 0], ['CANOPY', 11, -13]]) label(t, x, 1.8, z);
-
-// 2. TREE VILLAGE
-const homes = [[24, -7, 4], [34, -10, 6], [41, 0, 5], [34, 10, 7], [24, 7, 4.5]];
-homes.forEach(([x, z, h], i) => {
-  tree(x, z, 1.3, 13);
-  box(x, h, z, 5.5, 0.3, 5.5, WOOD);
-  box(x + 2.4, h + 1.1, z, 0.25, 2, 3.5, DARK); box(x, h + 1.1, z + 2.4, 3.5, 2, 0.25, DARK);
-  box(x + 0.8, h + 2.6, z + 0.8, 4, 0.25, 4, 0xc9963f);
-  const [nx, nz, nh] = homes[(i + 1) % homes.length];
-  bridge([x, h, z], [nx, nh, nz]);
-});
-bridge([16, 0.1, -7], [24, 4, -7]);                               // ramp up from the ground
-
-// 8. CANOPY: giant branches high up, reached from the village
-const high = [[24, -28], [38, -28], [40, -42], [24, -44]];
-high.forEach(([x, z], i) => {
-  tree(x, z, 1.6, 17);
-  box(x, 12, z, 6, 0.4, 6, WOOD);
-  box(x, 9, z + 2.6, 1.4, 0.5, 4, BARK); box(x - 2.6, 15, z, 4, 0.5, 1.4, BARK);
-  const [nx, nz] = high[(i + 1) % 4];
-  bridge([x, 12, z], [nx, 12, nz]);
-});
-bridge([34, 6, -10], [38, 12, -28]);
-bridge([22, 0.1, -16], [24, 12, -28]);
-
-// 4. MOUNTAIN: stepped peaks, ledges and a bridge
-for (const [px, pz, top] of [[26, 40, 4], [40, 32, 5]]) {
-  for (let i = 0; i < top; i++) {
-    const w = 10 - i * 1.6;
-    box(px, i * 2 + 1, pz, w, 2, w, i % 2 ? STONE : 0x7d828a);
-    box(px - w / 2 - 0.3, i * 2 + 1.2, pz + (i % 3 - 1) * 1.2, 0.7, 0.2, 1.2, DARK);   // climbing holds
-  }
-  mesh(scene, new THREE.ConeGeometry(1.2, 1.4, 4), 0x7d828a, px, top * 2 + 0.7, pz);
 }
-bridge([26, 8, 40], [40, 8, 32]);
+// dirt paths from spawn to every area
+const path = (...pts) => pts.slice(1).forEach(([bx, bz], i) => {
+  const [ax, az] = pts[i], len = Math.hypot(bx - ax, bz - az);
+  put(new THREE.BoxGeometry(2.2, 0.012, len + 1, 1, 1, Math.ceil(len / 2)), M.dirt, (ax + bx) / 2, 0.008 + i * 0.001, (az + bz) / 2, { rot: [0, Math.atan2(bx - ax, bz - az), 0], always: true });
+});
+path([0, 6], [2, 20], [9, 34], [9, 45]);            // river and mountain
+path([4, 3], [14, 2], [32, 0]);                     // jungle
+path([-4, 3], [-16, -1], [-22, 0]);                 // caves
+path([-9, 4], [-20, 24], [-27, 32]);                // lagoon
+path([9, -10], [16, -24], [20, -36], [18, -45]);    // hidden entrance
+path([9, 34], [20, 36]);
 
-// 7. WATERFALL: cliff, ledges, river and rocks
-box(0, 7, 60, 22, 14, 5, STONE);
-for (let i = 0; i < 6; i++) box((i % 2 ? 1 : -1) * (5 + i % 3), 1.8 + i * 2.1, 56.8, 3.5, 0.3, 1.6, DARK);
-const flow = drawTex('#3fb4e0', scribble(['#ffffff', '#bfefff', '#7fd4f5'], 260, 40, 3, 0.05), 2, 3);
-const fall = new THREE.Mesh(new THREE.PlaneGeometry(7, 14), new THREE.MeshBasicMaterial({ map: flow, side: THREE.DoubleSide }));
-fall.position.set(0, 7, 57.4); scene.add(fall);
-pool(0, 52, 14, 10, 0x55c8e8, 0.03); pool(-14, 48, 18, 4, 0x55c8e8, 0.028);
-for (const [x, z, r] of [[-6, 53, 1.3], [6, 52, 1.5], [-2, 48, 0.7], [3, 46, 0.6], [-11, 48, 0.9]]) addRock(x, 0.1, z, r);
+/* ---------- cliffs around the whole map ---------- */
+block(M.rock, X0 - 0.5, 7, 0, 1, 14, Z1 - Z0, { always: true });
+block(M.rock, X1 + 0.5, 7, 0, 1, 14, Z1 - Z0, { always: true });
+block(M.rock, (X0 + X1) / 2, 7, Z0 - 0.5, X1 - X0 + 2, 14, 1, { always: true });
+block(M.rock, (X0 + X1) / 2, 7, Z1 + 0.5, X1 - X0 + 2, 14, 1, { always: true });
+for (let x = X0 + 4; x < X1; x += 8) for (const z of [Z0, Z1]) { boulder(x, 0.5, z, 2.6 + rnd()); leaves(x + 3, 13.5, z, 3.2); }
+for (let z = Z0 + 6; z < Z1; z += 8) for (const x of [X0, X1]) { boulder(x, 0.5, z, 2.2 + rnd()); leaves(x, 13.5, z + 3, 3.2); }
 
-// 5. SWAMP: muddy water, islands, fallen trees
-pool(-32, 38, 26, 24, 0x4a5a2a, 0.035);
-for (const [x, z] of [[-40, 32], [-33, 40], [-25, 33], [-28, 47], [-42, 46]]) { box(x, 0.15, z, 4, 0.3, 4, 0x5a4326); tree(x + 1, z + 1, 0.35, 5); }
-for (const [x, z, w, d] of [[-36.5, 36, 8, 0.9], [-29, 36.5, 0.9, 8], [-37, 44, 9, 0.9]]) box(x, 0.9, z, w, 0.8, d, BARK);
+/* ================= 1. SPAWN: the hollow Heart Tree ================= */
+for (let i = 0; i < 24; i++) {
+  const a = i / 24 * Math.PI * 2;
+  if (i % 6 === 5 || i % 6 === 0 || i % 6 === 1) continue;          // four wide doorways
+  pillar(M.bark, Math.sin(a) * 2.6, Math.cos(a) * 2.6, 0.4, 0, 5.2, 0.08);
+}
+pillar(M.bark, 0, 0, 3.6, 5.1, 6, 0.05, M.wood);                    // the first floor of the tree
+pillar(M.bark, 0, 0, 1.25, 6, 14, 0.08);
+ladder(-0.7, 3.95, 0, 6.8);                                           // climb up the outside
+ladder(2.95, 0, 6, 11.7);
+spiral(0, 0, 1.45, 6.7, 10.6, 0);
+pillar(M.wood, 0, 0, 2.6, 10.7, 11, 0);                             // crow's nest
+leaves(0, 14.2, 0, 5);
+for (let i = 0; i < 8; i++) {                                       // thick roots between the doorways
+  const a = (Math.floor(i / 2) + 0.5) * Math.PI / 2 + (i % 2 ? 0.22 : -0.22);
+  put(new THREE.ConeGeometry(0.35, 1.8, 7), M.bark, Math.sin(a) * 3.1, 0.55, Math.cos(a) * 3.1, { rot: [Math.cos(a) * 0.7, 0, -Math.sin(a) * 0.7] });
+}
+for (const [x, z] of [[1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5]]) lamp(x, 4.6, z, 0xffd27a, 5);
+block(M.wood, -2, 2, 14.85, 8, 4, 0.5);                             // wall for the vent and score board
+for (const x of [-5.7, 1.7]) pillar(M.bark, x, 14.85, 0.4, 0, 4.6, 0.08);
+pillar(M.bark, -7, 7.3, 0.6, 0, 2.6, 0.08, M.wood);                 // stump under a high banana
 
-// 3. CAVE SYSTEM: two tunnels and boulders
-const wall = (x, z, w, d) => box(x, 2.5, z, w, 5, d, CAVE);
-wall(-33, -9, 22, 1); wall(-33, 9, 22, 1);
-wall(-44, -3, 1, 11); wall(-44, 8, 1, 3);                         // hidden gap in the back wall
-wall(-31, -3, 14, 1); wall(-36, 3, 14, 1);
-box(-33, 5.3, 0, 23, 0.6, 19, 0x2a2530);
-for (const [x, z] of [[-26, -6], [-38, -6.5], [-28, 1], [-39, 6]]) addRock(x, 0.2, z, 1.1);
-for (let i = 0; i < 6; i++) ball(scene, glow(0xffb020), -24 - i * 3.6, 4.6, i % 2 ? 6 : -6, 0.15);
+/* ================= 7. HIGH PLATFORMS AND TREEHOUSES ================= */
+const houses = [[16, -12, 7], [18, 14, 8], [-17, 15, 9], [-17, -13, 7.5], [30, -10, 10], [30, 12, 9]];
+houses.forEach(([x, z, h], i) => {
+  pillar(M.bark, x, z, 1, 0, h - 0.3, 0.07);
+  pillar(M.wood, x, z, 2.7, h - 0.3, h);
+  pillar(M.bark, x, z, 0.45, h, h + 4.4, 0.08);
+  spiral(x, z, 1.25, 0.9, h - 1.3, i * 1.7);
+  const out = Math.atan2(z, x);
+  ladder(x + Math.cos(out) * 2.95, z + Math.sin(out) * 2.95, 0, h + 0.7);
+  put(new THREE.ConeGeometry(2.9, 1.3, 8), M.moss, x, h + 3.2, z);
+  for (const [dx, dz] of [[1.8, 1.8], [-1.8, -1.8]]) pillar(M.wood, x + dx, z + dz, 0.09, h, h + 2.6);
+  leaves(x, h + 4.6, z, 2.6);
+  lamp(x + 1.8, h + 2.2, z + 1.8, 0xffd27a, 4, 0.12);
+});
+// branches: walk, run and swing from tree to tree
+const rim = (a, b, ra) => { const [ax, az, ah] = a, d = Math.hypot(b[0] - ax, b[1] - az); return [ax + (b[0] - ax) / d * ra, ah, az + (b[1] - az) / d * ra]; };
+const link = (a, b, ra = 2.3, rb = 2.3) => branch(rim(a, b, ra), rim(b, a, rb));
+const heart = [0, 0, 6];
+for (let i = 0; i < 4; i++) link(heart, houses[i], 3.2);
+link(houses[0], houses[4]); link(houses[4], houses[5]); link(houses[5], houses[1]); link(houses[2], houses[3]);
+link(houses[1], [26, 40, 8], 2.3, 2.6);                             // to the mountain
+branch([-6, 0.35, 29], rim(houses[2], [-6, 29], 2.3));              // fallen branch ramp up from the ground
+vine(7, 7.5, 1, 6.5); vine(-9, -10, 1, 6.6);
 
-// 6. CRYSTAL CAVE: secret, down a narrow tunnel behind the caves
-wall(-47.5, -10, 1, 36); wall(-44, -15, 1, 12);                    // secret tunnel
-wall(-34, -38, 27, 1); wall(-22, -28, 1, 20); wall(-31, -19, 18, 1);
-box(-35, 5.3, -28, 26, 0.6, 21, 0x2a2530);
-box(-45.8, 5.3, -6, 4, 0.6, 24, 0x2a2530);
-for (let i = 0; i < 40; i++) ball(scene, glow([0x21d4fd, 0xb06cff, 0x36f0d0, 0xff4fd8][i % 4]), -45 + (i * 7.3) % 22, i % 3 ? 0.45 : 4.6, -37 + (i * 5.9) % 17, 0.18, 0.55, 0.18);
-for (const [x, y, z] of [[-40, 1.5, -33], [-33, 2.6, -31], [-27, 1.8, -34]]) box(x, y, z, 2.4, 0.3, 2.4, 0x6d5a9a);
+/* ================= 3. MOUNTAIN ================= */
+const tiers = (x, z, list) => list.forEach(([r, h], i) => {
+  pillar(M.rock, x, z, r, i ? list[i - 1][1] : 0, h, 0.04, i % 2 ? M.rock : M.moss);
+  spiral(x, z, r + 0.15, (i ? list[i - 1][1] : 0) + 0.8, h - 0.5, i * 2 + x, M.wood);
+});
+tiers(26, 40, [[7, 2.5], [5, 5.2], [3.2, 8]]);
+tiers(40, 30, [[5.5, 3], [4, 6.5], [2.6, 10.5]]);
+pillar(M.rock, 42, 50, 4, 0, 9, 0.05, M.moss); pillar(M.rock, 36, 56, 3, 0, 5.5, 0.05, M.moss);
+spiral(42, 50, 4.2, 0.8, 8.6, 3); spiral(36, 56, 3.2, 0.8, 5.1, 1);
+branch([28.6, 8, 38], [38.6, 10.5, 31.6], 0.5);
+branch([36, 5.5, 54], [40, 9, 51.5], 0.4);
+hill(19, 47, 6, 1.6, M.rock); hill(45, 40, 5, 2, M.rock); hill(33, 48, 5, 2.4);
+for (let k = 0; k < 16; k++) hold(48.8, 1 + (k % 8) * 1.1, 8 + Math.floor(k / 8) * 9 + (k % 2) * 1.2, M.wood, 0.9);   // climbing wall
 
-// giant trees filling the gaps
-for (const [x, z] of [[-14, -30], [14, -26], [-12, -50], [12, -56], [-28, -52], [-44, -50], [44, -56], [-16, 26], [16, 24], [-44, 18], [44, 16], [44, -14], [-18, 58], [18, 56], [42, 56], [-44, 60], [-18, -14], [18, 40]]) tree(x, z, 0.9, 10);
+/* ================= 4. CAVES ================= */
+const wall = (x0, x1, z0, z1, h = 5) => block(M.cave, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, x1 - x0, h, z1 - z0);
+wall(-44, -22, -9.5, -8.5);
+wall(-44, -38, 8.5, 9.5); wall(-35, -22, 8.5, 9.5);                  // gap behind the vines: hidden room
+wall(-44.5, -43.5, -8.5, 2.5); wall(-44.5, -43.5, 6.5, 9.5);         // gap: secret tunnel
+wall(-38, -24, -3.5, -2.5); wall(-43.5, -29, 2.5, 3.5);
+wall(-43, -30, 16, 17); wall(-43.5, -42.5, 9.5, 16); wall(-31, -30, 9.5, 16);
+wall(-48, -47, -38.5, 9.5); wall(-44.5, -43.5, -19, -9.5); wall(-47, -43.5, 8.5, 9.5);
+wall(-47, -21.5, -38.5, -37.5); wall(-22.5, -21.5, -37.5, -18.5); wall(-40, -22.5, -19.5, -18.5);
+for (const [x, z, w, d] of [[-33, 0, 23, 19], [-36.5, 13, 14, 8], [-35, -28.5, 26, 21], [-45.75, -4.5, 3.5, 28]])
+  block(M.cave, x, 5.3, z, w, 0.6, d);
+for (let i = 0; i < 14; i++) {                                       // lumpy rock on the roof and mouth
+  const x = -45 + rnd() * 22, z = -36 + rnd() * 50;
+  boulder(x, 5.4, z, 1.2 + rnd() * 1.6, i % 3 ? M.rock : M.moss);
+}
+for (const [x, z] of [[-21.5, -9.5], [-21.5, 9.5], [-21.5, -18]]) { boulder(x, 1, z, 1.8); boulder(x, 3.6, z, 1.4); }
+for (const x of [-37.5, -37, -36.5, -36, -35.5]) put(new THREE.CylinderGeometry(0.05, 0.02, 4.4, 5), M.moss, x, 2.8, 8.4);   // vine curtain
+for (let k = 0; k < 6; k++) hold(-22 + 0.3, 0.9 + k * 0.85, 2 + (k % 2) * 1.3, M.wood);   // climb onto the cave roof
+boulder(-31, 0.1, -6.8, 0.8, M.cave); boulder(-40, 0.1, 7, 0.9, M.cave); boulder(-25, 0.1, 6.5, 0.7, M.cave);
+for (const [x, y, z] of [[-40.5, 1.4, 14.5], [-36, 2.6, 15], [-33, 3.6, 12]]) block(M.cave, x, y, z, 2, 0.3, 2);
+for (const [x, z, c] of [[-24, -6, 0xffb020], [-31, 0, 0xffb020], [-39, -6, 0xffb020], [-33, 6, 0xffb020], [-42, 0, 0x36f0d0], [-36, 13, 0xff6fae], [-45.7, 3, 0x21d4fd], [-45.7, -13, 0xb06cff], [-42, -30, 0x21d4fd], [-26, -30, 0xb06cff], [-35, -23, 0x36f0d0]])
+  lamp(x, 4.4, z, c, 9);
 
-// rock and mud textures, warmer sunlight
-const speckle = colors => g => {
-  for (let i = 0; i < 700; i++) {
-    g.fillStyle = colors[i % colors.length];
-    g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 6, 0, 7); g.fill();
-  }
+/* ================= 6. UNDERGROUND (hidden) ================= */
+block(M.dirt, 29, -5.5, -54, 34, 1, 20, { always: true });
+const under = (x0, x1, z0, z1) => block(M.cave, (x0 + x1) / 2, -3, (z0 + z1) / 2, x1 - x0, 4, z1 - z0);
+under(11, 12, -64, -44); under(46, 47, -64, -44); under(11, 47, -65, -64); under(11, 47, -44, -43);
+under(34.5, 35.5, -64, -55); under(34.5, 35.5, -51, -44);            // doorway to the hidden room
+under(23, 24, -56, -44);
+for (const [x, z] of [[18, -57], [29, -52], [42, -48]]) { pillar(M.cave, x, z, 0.8, -5, -1, 0.1); }
+SHAFTS.forEach(([x, z]) => {                                         // ledges and a root to climb out
+  vine(x + 1.05, z + 1.05, -5, 0.9);
+  hold(x - 0.95, -3.9, z - 0.5, M.wood, 0.7); hold(x - 0.2, -2.7, z + 0.95, M.wood, 0.7);
+  hold(x + 0.95, -1.6, z - 0.2, M.wood, 0.7); hold(x - 0.2, -0.6, z - 0.95, M.wood, 0.7);
+  lamp(x - 1.2, -1.3, z + 1.2, 0x7cff4a, 6, 0.09);
+});
+const mushroom = (x, y, z, k, color) => {
+  pillar(M.wood, x, z, 0.14 * k, y, y + 0.7 * k);
+  solidPole(x, z, 0.6 * k, y + 0.7 * k, y + 0.95 * k);
+  put(new THREE.SphereGeometry(0.62 * k, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), lampMat(color), x, y + 0.7 * k, z, { scale: [1, 0.55, 1] });
+  lamps.push({ x, y: y + k, z, c: new THREE.Color(color), reach: 3 + k * 2 });
 };
-const rockMap = drawTex('#c8c8c8', speckle(['#ffffff', '#8a8a8a', '#b0b0b0', '#e4e4e4']), 3, 2);
-for (const c of [STONE, 0x7d828a, CAVE, 0x2a2530, 0x9a7048, 0x5a4326]) { mat(c).map = rockMap; mat(c).needsUpdate = true; }
+[[15, -46, 1.2, 0x36f0d0], [13.5, -61, 2, 0xb06cff], [20, -62, 1, 0x36f0d0], [27, -46, 1.6, 0xff4fd8], [32, -55, 1, 0x21d4fd],
+ [39, -46, 1.3, 0x36f0d0], [44, -62, 2.6, 0xff4fd8], [37, -62, 1.5, 0xb06cff]].forEach(([x, z, k, c]) => mushroom(x, -5, z, k, c));
+water(19, -52, 6, 5, -4.96, 0x36f0d0);
+for (const [x, y, z] of [[43.5, -3.8, -56], [41, -3, -61]]) block(M.wood, x, y, z, 2.4, 0.3, 2.4);
+ball(scene, lampMat(0xffd23f), 43.5, -3.3, -56, 0.3, 0.3, 0.3);
+for (const [x, z] of [[16, -52], [27, -59], [30, -47], [40, -53]]) lamp(x, -1.4, z, 0xffb020, 8, 0.13);
+// disguises for the three entrances
+for (let i = 0; i < 10; i++) {                                       // 1: an old hollow stump
+  const a = i / 10 * Math.PI * 2;
+  if (i !== 4 && i !== 5) pillar(M.bark, 18 + Math.sin(a) * 2.2, -48 + Math.cos(a) * 2.2, 0.55, 0, 1.3 + (i % 3) * 0.25, 0.1);
+}
+for (let i = 0; i < 7; i++) if (i !== 2) boulder(40 + Math.sin(i * 0.9) * 2.7, 0.4, -58 + Math.cos(i * 0.9) * 2.7, 1.15, M.moss);   // 2: mossy rocks
+for (const s of [-1, 1]) boulder(30 + s * 2.3, 0.3, -61, 1.2);        // 3: under a fallen tree
+branch([27, 2.2, -61], [33.5, 2.2, -61], 0.6);
+for (const [x, z] of [[30, -59.2], [28.6, -62.6], [31.4, -62.6], [16.6, -50], [39, -56]]) leaves(x, 0.3, z, 1.1);
+
+/* ================= 5. RIVER AND WATERFALL ================= */
+block(M.dirt, -4, -1.2, 49.5, 42, 1, 6, { always: true });
+block(M.dirt, 0, -1.2, 55, 18, 1, 6.5, { always: true });
+const river = water(-4, 49.5, 40, 5, -0.18), basin = water(0, 55, 16, 6, -0.18);
+for (const x of [-14, 9]) {                                          // arched bridges
+  for (let i = 0; i <= 10; i++) {
+    const y = -0.08 + Math.sin(i / 10 * Math.PI) * 0.85;
+    block(M.wood, x, y, 45.9 + i * 0.72, 2, 0.16, 0.76);
+  }
+  for (const s of [-1.05, 1.05]) for (const i of [0, 5, 10]) pillar(M.bark, x + s, 45.9 + i * 0.72, 0.09, -0.7, 0.9 + Math.sin(i / 10 * Math.PI) * 0.85);
+}
+for (const [x, z, r] of [[-20, 48.5, 0.75], [-18.5, 50.6, 0.65], [-8, 48.3, 0.7], [-5.5, 50, 0.8], [-2.5, 49, 0.6], [1.5, 51, 0.75], [4, 48.6, 0.65], [13, 50, 0.85], [-6, 55, 1.2], [6, 54.5, 1.3]])
+  boulder(x, -0.45, z, r);
+for (let x = -9; x <= 9; x += 4.5) pillar(M.rock, x, 61.5, 3, 0, 11 + (x * x % 5), 0.08, M.moss);
+for (let i = 0; i < 9; i++) hold((i % 2 ? 1 : -1) * (5 + i % 3 * 1.6), 1 + i * 1.15, 58.2, M.wood, 0.9);
+const fallTex = drawTex('#3fb4e0', scribble(['#ffffff', '#bfefff', '#7fd4f5'], 260, 40, 3, 0.05), 2, 3);
+for (const [w, z, o] of [[6, 57.9, 0.95], [4.5, 57.6, 0.5]]) {
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(w, 12), new THREE.MeshBasicMaterial({ map: fallTex, side: THREE.DoubleSide, transparent: true, opacity: o }));
+  f.position.set(0, 5.3, z); scene.add(f);
+}
+const foam = Array.from({ length: 18 }, (_, i) => ball(scene, lampMat(0xeaffff), (i % 6 - 2.5) * 1, -0.15, 57 - (i % 3) * 0.5, 0.3, 0.12, 0.3));
+// lagoon with little islands and fallen logs
+water(-33, 38, 24, 22, 0.035, 0x7fae5a);
+for (const [x, z] of [[-40, 31], [-25, 31], [-27, 46], [-42, 46]]) { pillar(M.dirt, x, z, 1.8, 0, 0.45, 0, M.moss); tree(x + 0.8, z + 0.8, 0.35, 5.5, false); }
+branch([-39, 0.9, 33], [-35, 0.9, 41], 0.4); branch([-30, 1.1, 44], [-39, 1.1, 46], 0.4);
+
+/* ================= 2. DENSE JUNGLE AND ALL THE GREENERY ================= */
+const keep = [
+  [32, 4], [34, 36], [0, 44], [-32, 38], [-28, 0], [-34, -28], [0, -46], [30, -34], [10, -26], [-20, 24], [8, 17], [-30, -11],
+  [14, 0], [32, 0], [32, 22], [18, 34], [0, 34], [-20, 28], [-18, 0], [-10, -12], [12, -18],
+  [33, 24], [0, 40], [30, -30], [-32, 0], [31, 0], [12, 1], [12, 12], [-12, -12], [-5, -11], [10.5, 3], [-10, -3], [4.5, 11.5], [-6, 29], [18, -48], [40, -58], [30, -61],
+  ...houses, [26, 40], [40, 30], [42, 50], [36, 56], [12, 22], [15, 26], [18, 30], [21, 34]];
+const clear = (x, z, pad) => Math.hypot(x, z) > 9 && keep.every(k => Math.hypot(x - k[0], z - k[1]) > pad) &&
+  !(Math.abs(x) < 10 && z < -10 && z > -28) && !(x < -7 && x > -16 && z > -11 && z < 7) &&        // temple, toss and dress-up
+  !(x < -20 && x > -49 && z > -40 && z < 18) && !(x > 10 && x < 48 && z < -42 && z > -66) &&      // caves, underground
+  !RIVER.some(h => x > h[0] - 2 && x < h[1] + 2 && z > h[2] - 2 && z < h[3] + 2) && !(Math.abs(x) < 13 && z > 56) &&
+  !(Math.hypot(x + 33, z - 38) < 13);
+for (let x = 18; x <= 46; x += 6.5) for (let z = -32; z <= 24; z += 6.5) {          // the thick jungle
+  const tx = x + rnd() * 3 - 1.5, tz = z + rnd() * 3 - 1.5;
+  if (clear(tx, tz, 3.2)) tree(tx, tz, 0.4 + rnd() * 0.45, 6 + rnd() * 5, rnd() < 0.7);
+}
+for (const [x, z] of [[-14, -34], [14, -30], [-24, -48], [-10, -56], [10, -58], [-36, -52], [-52, -38], [-54, -12], [-52, 10], [-54, 46], [-46, 58], [-26, 58], [-16, 36], [16, 60], [26, 62], [-12, 24], [-4, -38], [24, -20], [46, 62], [-52, 62], [-44, -60], [-4, -62], [-28, 22], [-50, 22]])
+  if (clear(x, z, 3)) tree(x, z, 0.8 + rnd() * 0.3, 8 + rnd() * 4);
+for (const [a, b] of [[[20, 4.2, -24], [27, 4.8, -18]], [[37, 3.6, -22], [44, 4.4, -14]], [[36, 5, 2], [45, 5.6, 8]], [[20, 3.4, 4], [27, 3.8, 9]], [[-36, 4, -52], [-24, 4.5, -48]], [[-52, 4, 10], [-50, 4.5, 22]]])
+  branch(a, b, 0.35);
+for (const [x, z, f, h] of [[-24, 14, 6, 1.4], [23, -21, 6, 1.5], [24, 20, 5, 1.1], [42, -20, 5, 1.8], [-52, -52, 8, 3], [-51, 32, 7, 2.6], [5, -37, 5, 1.4], [-18, -48, 8, 2.4], [-14, 60, 6, 2], [-48, 60, 8, 2.8]])
+  hill(x, z, f, h);
+for (let i = 0, n = 0; i < 900 && n < 55; i++) {                                     // rocks
+  const x = X0 + 4 + rnd() * (X1 - X0 - 8), z = Z0 + 4 + rnd() * (Z1 - Z0 - 8);
+  if (clear(x, z, 3)) { boulder(x, rnd() * 0.2, z, 0.35 + rnd() * (i % 5 ? 0.5 : 1.3), i % 3 ? M.rock : M.moss); n++; }
+}
+const dry = (x, z) => !RIVER.some(h => x > h[0] && x < h[1] && z > h[2] && z < h[3]) && !SHAFTS.some(([a, b]) => Math.hypot(x - a, z - b) < 2.2);
+const fern = new THREE.ConeGeometry(0.45, 0.6, 6, 1, true), blade = new THREE.ConeGeometry(0.08, 0.7, 3, 1, true);
+for (let i = 0; i < 1900; i++) {                                                     // bushes, ferns and grass (walk through)
+  const x = X0 + 2 + rnd() * (X1 - X0 - 4), z = Z0 + 2 + rnd() * (Z1 - Z0 - 4), k = 0.6 + rnd();
+  if (!dry(x, z) || Math.hypot(x, z) < 6 || (Math.abs(x) < 7 && z < -13 && z > -27)) continue;
+  if (i % 9 === 0) { if (clear(x, z, 2.5)) leaves(x, 0.15, z, 0.6 * k); }
+  else if (i % 3 === 0) put(fern, M.blade, x, 0.3 * k, z, { rot: [Math.PI, rnd() * 6, 0], scale: [k, k, k] });
+  else put(blade, M.blade, x, 0.35 * k, z, { rot: [0, rnd() * 6, 0], scale: [k, k, k] });
+}
+for (const [t, x, z] of [['JUNGLE', 14, 5], ['MOUNTAIN', 9, 21], ['RIVER', 3, 25], ['LAGOON', -14, 17], ['CAVES', -18, 3], ['UP THE TREE', 6, -5]]) label(t, x, 1.9, z);
+mapBlocked = (x, z) => !dry(x, z);
+
+/* ---------- glue everything, with baked shade and lamp light ---------- */
+const DARK = [[-48, -21.5, -38.5, 17, -0.6, 5.2], [11, 47, -65, -43, -6.2, -0.9]];
+const chunks = [];
+for (const [key, byMat] of parts) {
+  const group = new THREE.Group();
+  for (const [m, list] of byMat) {
+    const n = list.reduce((s, g) => s + g.attributes.position.count, 0);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+    let at = 0;
+    for (const g of list) {
+      pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 3);
+      at += g.attributes.position.count; g.dispose();
+    }
+    const size = m.userData?.size || 1;
+    for (let i = 0; i < n; i += 3) {
+      const ax = [0, 1, 2].map(a => Math.abs(nor[i*3+a] + nor[i*3+3+a] + nor[i*3+6+a]));
+      const flatOn = ax[1] >= ax[0] && ax[1] >= ax[2] ? [0, 2] : ax[0] >= ax[2] ? [2, 1] : [0, 1];
+      for (let k = i; k < i + 3; k++) {
+        const x = pos[k*3], y = pos[k*3+1], z = pos[k*3+2];
+        uv[k*2] = pos[k*3 + flatOn[0]] / size; uv[k*2+1] = pos[k*3 + flatOn[1]] / size;
+        // soft shade near the ground and big patches of colour variation
+        let l = (y > -0.02 && y < 1.4 ? 0.78 + 0.16 * y : 1) + 0.07 * Math.sin(x * 0.23) * Math.sin(z * 0.19);
+        let r = l, gr = l, b = l;
+        if (DARK.some(d => x >= d[0] && x <= d[1] && z >= d[2] && z <= d[3] && y >= d[4] && y <= d[5])) {
+          r = gr = b = 0.38;
+          for (const q of lamps) {
+            const f = 1 - Math.hypot(x - q.x, y - q.y, z - q.z) / q.reach;
+            if (f > 0 && Math.abs(y - q.y) < 5.5) { r += q.c.r * f; gr += q.c.g * f; b += q.c.b * f; }
+          }
+        }
+        col[k*3] = Math.min(1.35, r); col[k*3+1] = Math.min(1.35, gr); col[k*3+2] = Math.min(1.35, b);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    group.add(new THREE.Mesh(geo, m));
+  }
+  scene.add(group);
+  if (key !== 'all') {
+    const [i, j] = key.split(',').map(Number);
+    chunks.push({ group, x: (i + 0.5) * CHUNK, z: (j + 0.5) * CHUNK });
+  }
+}
 sun.color.setHex(0xffd59a);
 sun.intensity = 2;
-
-// only draw what is close, and add fog in the swamp
-const extra = scene.children.slice(first).map(o => {
-  o.geometry.computeBoundingSphere();
-  const s = o.geometry.boundingSphere;
-  return { o, c: s.center.clone().multiply(o.scale).add(o.position), reach: 40 + s.radius * Math.max(o.scale.x, o.scale.z) };
-});
-// ferns and tall grass
-const plant = (geo, color, count, height) => {
-  const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }), count), o = new THREE.Object3D();
-  for (let i = 0; i < count; i++) {
-    let x = (Math.random() - 0.5) * 94, z = (Math.random() - 0.5) * 126;
-    if (Math.hypot(x, z) < 14) x += x < 0 ? -16 : 16;
-    const k = 0.6 + Math.random();
-    o.position.set(x, height * k / 2, z);
-    o.rotation.y = Math.random() * 6;
-    o.scale.setScalar(k);
-    o.updateMatrix();
-    m.setMatrixAt(i, o.matrix);
-  }
-  scene.add(m);
-};
-plant(new THREE.ConeGeometry(0.45, 0.6, 6, 1, true), 0x3a9a3a, 500, 0.6);
-plant(new THREE.ConeGeometry(0.08, 0.8, 4), 0x6fbf45, 900, 0.8);
 
 const prevMap = animateScenery;
 animateScenery = (t, dt) => {
   prevMap(t, dt);
-  flow.offset.y = (flow.offset.y + dt * 0.9) % 1;
+  fallTex.offset.y = (fallTex.offset.y + dt * 0.9) % 1;
+  river.offset.x = (river.offset.x + dt * 0.12) % 1;
+  basin.offset.y = (basin.offset.y + dt * 0.12) % 1;
+  foam.forEach((f, i) => f.position.y = -0.18 + Math.abs(Math.sin(t * 5 + i)) * 0.3);
   const vr = renderer.xr.isPresenting;
-  for (const e of extra) e.o.visible = !vr || Math.hypot(e.c.x - headPos.x, e.c.z - headPos.z) < e.reach;
-  const misty = !inFacility && Math.hypot(headPos.x + 32, headPos.z - 38) < 16;
+  for (const c of chunks) c.group.visible = !vr || Math.hypot(c.x - headPos.x, c.z - headPos.z) < 56;
+  const misty = !inFacility && Math.hypot(headPos.x + 33, headPos.z - 38) < 14;
+  const deep = !inFacility && headPos.y < -1;
   const dark = mode === 'monster';
-  scene.fog.near = misty ? 2 : dark ? 6 : 14;
-  scene.fog.far = misty ? 18 : dark ? 32 : 48;
+  scene.fog.near = deep ? 5 : misty ? 4 : dark ? 6 : 16;
+  scene.fog.far = deep ? 30 : misty ? 24 : dark ? 32 : 52;
 };
 } catch (e) { showError('New map did not load: ' + e.message); }
 /* ================= V25: DETAILED MONKEYS AND LIVING JUNGLE ================= */
@@ -256,39 +504,8 @@ const many = (geo, material, n, place) => {
   return m;
 };
 const lam = (color, extra) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...extra });
-const spot = y => {                                   // random spot outside spawn
-  let x, z;
-  do { x = (Math.random() - 0.5) * 94; z = (Math.random() - 0.5) * 126; } while (Math.hypot(x, z) < 15);
-  o.position.set(x, y, z);
-};
-const shade = drawTex('rgba(0,0,0,0)', g => {
-  g.clearRect(0, 0, 256, 256);
-  const r = g.createRadialGradient(128, 128, 20, 128, 128, 126);
-  r.addColorStop(0, 'rgba(0,0,0,0.55)'); r.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
-}, 1, 1);
-const trunks = colliders.filter(c => c.type === 'cyl' && c.y1 >= 5);
-many(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }), trunks.length, i => {
-  o.position.set(trunks[i].x, 0.04, trunks[i].z); o.rotation.x = -Math.PI / 2; o.scale.setScalar(trunks[i].r * 8);
-});
-const leafShape = new THREE.CircleGeometry(1, 8).scale(0.28, 1, 1).translate(0, 1, 0);
-many(leafShape, lam(0x2f8f36), 600, i => {            // big palm leaves in bunches
-  if (i % 6 === 0) spot(0.1); 
-  o.rotation.set(0.9, i * 1.05, 0, 'YXZ'); o.scale.setScalar(0.6 + Math.random() * 0.4);
-});
-many(new THREE.IcosahedronGeometry(1, 0), lam(0x7d827a, { flatShading: true }), 180, i => {
-  spot(0.05); o.rotation.set(i, i * 2, i * 3); o.scale.set(0.2 + Math.random() * 0.4, 0.2, 0.3);
-});
-for (const c of [0xff4f7a, 0xffd23f, 0xb06cff]) many(new THREE.ConeGeometry(0.11, 0.09, 5, 1, true), lam(c, { emissive: c, emissiveIntensity: 0.3 }), 120, () => { spot(0.25); o.rotation.x = Math.PI; });
-many(new THREE.OctahedronGeometry(0.4), glow(0x7fe8ff), 50, i => {
-  o.position.set(-46 + (i * 7.7) % 23, 0.4, -36 + (i * 4.3) % 16); o.rotation.z = Math.sin(i) * 0.5; o.scale.set(0.5, 1.6 + (i % 3) * 0.5, 0.5);
-});
-
 // sun beams, clouds, birds and falling leaves
 const beam = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-many(new THREE.CylinderGeometry(0.4, 1.8, 14, 10, 1, true), beam, 14, i => {
-  const a = i * 2.4, r = 16 + (i % 5) * 7; o.position.set(Math.cos(a) * r, 6.5, Math.sin(a) * r); o.rotation.z = 0.25;
-});
 const clouds = many(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, fog: false }), 60, i => {
   const a = Math.floor(i / 5) * 0.52; o.position.set(Math.cos(a) * 60 + (i % 5) * 3, 30 + (i % 2), Math.sin(a) * 60); o.scale.set(4, 1.4, 3);
 });
@@ -323,52 +540,8 @@ animateScenery = (t, dt) => {
   fallers.visible = !inFacility;
 };
 } catch (e) { showError('Extra details did not load: ' + e.message); }
-/* ================= V26: HUGE TAG MAP, SUNSETS AND NIGHT ================= */
+/* ================= V26: SUNSETS AND NIGHT ================= */
 try {
-// take down the old west, north and south walls
-const isWall = (w, h, d) => h === 8 && (w === 100 || (d === 132 && w === 1));
-for (let i = colliders.length - 1; i >= 0; i--) {
-  const c = colliders[i];
-  if (c.type === 'box' && isWall(c.max.x - c.min.x, c.max.y - c.min.y, c.max.z - c.min.z) && !(c.min.x > 48)) colliders.splice(i, 1);
-}
-scene.children.filter(o => { const p = o.geometry?.parameters; return p && isWall(p.width, p.height, p.depth) && o.position.x < 48; }).forEach(o => scene.remove(o));
-
-addBox(-100, -1, 0, 100, 2, 300, 0x4f8f34);                 // west jungle
-addBox(0, -1, 108, 100, 2, 84, 0x4f8f34);                   // south jungle
-addBox(0, -1, -108, 100, 2, 84, 0x4f8f34);                  // north jungle
-mesh(scene, new THREE.BoxGeometry(100, 0.02, 84), 0x4f8f34, -100, 0.012, -108);
-for (const z of [-150, 150]) addBox(-50, 4, z, 200, 8, 1, 0x236b2c);
-addBox(-150, 4, 0, 1, 8, 300, 0x236b2c);
-for (const z of [-108, 108]) addBox(49.5, 4, z, 1, 8, 84, 0x236b2c);
-
-// playgrounds made for chasing: towers, jump blocks, tunnels, tree forts
-const first = scene.children.length;
-const spots = [];
-for (let x = -135; x <= 40; x += 25) for (let z = -135; z <= 135; z += 27)
-  if (x < -62 || Math.abs(z) > 80) spots.push([x, z]);
-spots.forEach(([x, z], i) => {
-  const kind = i % 4, rock = 0x6f747a;
-  if (kind === 0) {                                          // tree fort with steps
-    addTrunk(x, z, 1, 9);
-    ball(scene, 0x2f9e3a, x, 10, z, 3.5, 2.2, 3.5);
-    addBox(x, 4, z, 6, 0.3, 6, 0xa4703c);
-    for (let k = 0; k < 4; k++) addBox(x + 7 - k, 0.8 + k * 0.85, z + 3.8, 1.2, 0.25, 1.6, 0x6b4320);
-  } else if (kind === 1) {                                   // jump blocks
-    for (let k = 0; k < 5; k++) addBox(x + Math.cos(k * 1.26) * 4, (1 + k * 0.6) / 2, z + Math.sin(k * 1.26) * 4, 2, 1 + k * 0.6, 2, rock);
-  } else if (kind === 2) {                                   // tunnel to lose your chaser
-    for (const s of [-1.5, 1.5]) addBox(x + s, 1.2, z, 0.5, 2.4, 7, rock);
-    addBox(x, 2.55, z, 3.5, 0.3, 7, 0xa4703c);
-    for (const s of [-5, 5]) addBox(x + s, 0.6, z, 3, 1.2, 1, rock);
-  } else {                                                   // trees to dodge around
-    for (let k = 0; k < 3; k++) {
-      const tx = x + Math.cos(k * 2.1) * 5, tz = z + Math.sin(k * 2.1) * 5;
-      addTrunk(tx, tz, 0.6, 7);
-      mesh(scene, new THREE.ConeGeometry(2.4, 4, 8), 0x25662c, tx, 8, tz);
-    }
-  }
-});
-const far = scene.children.slice(first);
-
 // day, sunset, night, sunrise: one full loop every 4 minutes
 const C = h => new THREE.Color(h);
 const keys = [   // time, horizon, top, sunlight, brightness
@@ -383,8 +556,6 @@ let day = 55;                                               // starts just befor
 const prevBig = animateScenery;
 animateScenery = (t, dt) => {
   prevBig(t, dt);
-  const vr = renderer.xr.isPresenting;
-  for (const o of far) o.visible = !vr || Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 50;
   day = (day + dt) % 240;
   const scary = mode === 'monster';
   sunBall.visible = moonBall.visible = !scary && !inFacility;
@@ -403,7 +574,7 @@ animateScenery = (t, dt) => {
   sunBall.position.set(headPos.x + Math.cos(ang) * 70, Math.sin(ang) * 45, headPos.z - 30);
   moonBall.position.set(headPos.x - Math.cos(ang) * 70, -Math.sin(ang) * 45, headPos.z - 30);
 };
-} catch (e) { showError('Big map did not load: ' + e.message); }
+} catch (e) { showError('Day and night did not load: ' + e.message); }
 /* ================= V27: JUNGLE TEMPLE, NAME COMPUTER, NAME TAGS, OWNER ================= */
 try {
 const temple = new THREE.Group();
@@ -806,7 +977,7 @@ const scatterMany = (geo, color, count, y, make) => {
   const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, flatShading: true }), count);
   for (let i = 0; i < count; i++) {
     let x, z;
-    do { x = rnd(-46, 46); z = rnd(-62, 62); } while (Math.hypot(x, z) < 15 || (Math.abs(x) < 7 && z < -14 && z > -26));
+    do { x = rnd(-46, 46); z = rnd(-62, 62); } while (Math.hypot(x, z) < 15 || (Math.abs(x) < 7 && z < -14 && z > -26) || mapBlocked(x, z));
     dummy.position.set(x, y, z); dummy.rotation.set(0, rnd(0, 6), 0); dummy.scale.setScalar(rnd(0.6, 1.5));
     make && make(dummy);
     dummy.updateMatrix();
@@ -1110,7 +1281,7 @@ function mapEnd() {
     before(H + 'MAIN LOOP', map);
     swap('const onIce = ', 'const onIce = false && ');
     swap('[[12, 19], [-12, 32], [-3, -32], [0, -54], [-31, 0], [31, 0], [0, 89], [0, -88], [0, -131]]',
-         '[[33, 24], [0, 40], [-34, -28], [30, -36], [-32, 0], [31, 0], [-32, 38]]');
+         '[[33, 24], [0, 40], [-34, -28], [30, -30], [-32, 0], [31, 0], [-32, 38]]');
     swap('Math.hypot(headPos.x + 25.5, headPos.z - 6.5) / 11', 'Math.hypot(headPos.x, headPos.z - 53) / 18');
     // V27: custom names, owner and moderators
     swap("if (!mod.owner && toX > 50)", "if (!mod.owner && !mod.helper && toX > 50)");
