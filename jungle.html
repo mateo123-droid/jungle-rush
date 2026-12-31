@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<body>Loading the new jungle...
+<script type="text/plain" id="map">
+/* ================= V24: ONE BIG CONNECTED JUNGLE ================= */
+try {
+oldMap.forEach(o => scene.remove(o));
+for (let i = colliders.length - 1; i >= 0; i--) if (oldCol.has(colliders[i])) colliders.splice(i, 1);
+const first = scene.children.length;
+const GRASS = 0x4f8f34, WOOD = 0xa4703c, DARK = 0x6b4320, BARK = 0x7a4a24, STONE = 0x6f747a, CAVE = 0x4a4450, LEAF = 0x2f9e3a;
+const box = addBox;
+const leaves = (x, y, z, r) => ball(scene, LEAF, x, y, z, r, r * 0.55, r);
+const tree = (x, z, r, h) => { addTrunk(x, z, r, h); leaves(x, h + 0.5, z, r * 3.2); };
+const label = (text, x, y, z) => {
+  const s = makeSign(3, 0.7, [text]);
+  s.material.side = THREE.DoubleSide;
+  s.position.set(x, y, z);
+  s.rotation.y = Math.atan2(-x, -z);
+  scene.add(s);
+};
+const pool = (x, z, w, d, color, y) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y, z);
+  scene.add(m);
+};
+// a walkway of planks between two points, flat or sloped, with rope rails
+const bridge = (a, b) => {
+  const A = V(...a), B = V(...b), n = Math.ceil(Math.max(A.distanceTo(B) / 1.1, Math.abs(B.y - A.y) / 0.45));
+  for (let i = 0; i <= n; i++) { const p = A.clone().lerp(B, i / n); box(p.x, p.y, p.z, 1.5, 0.2, 1.5, DARK); }
+  for (const s of [-0.75, 0.75]) {
+    const side = V(B.z - A.z, 0, A.x - B.x).setLength(s); side.y = 0.8;
+    const rope = new THREE.TubeGeometry(new THREE.LineCurve3(A.clone().add(side), B.clone().add(side)), 1, 0.04, 5);
+    mesh(scene, rope, 0xc9a86a);
+  }
+};
+
+// floor and jungle border
+box(0, -1, 0, 100, 2, 132, GRASS);
+for (const s of [-1, 1]) { box(s * 49.5, 4, 0, 1, 8, 132, 0x236b2c); box(0, 4, s * 66, 100, 8, 1, 0x236b2c); }
+
+// paths: out from spawn, then a loop joining the areas
+const path = (ax, az, bx, bz) => {
+  const m = mesh(scene, new THREE.BoxGeometry(2.4, 0.012, Math.hypot(bx - ax, bz - az)), 0x9a7048, (ax + bx) / 2, 0.006, (az + bz) / 2);
+  m.rotation.y = Math.atan2(bx - ax, bz - az);
+};
+const spots = [[32, 0], [32, 36], [0, 44], [-32, 36], [-28, 0], [-34, -28], [0, -46], [30, -34]];
+spots.forEach((p, i) => { const q = spots[(i + 1) % spots.length]; path(p[0], p[1], q[0], q[1]); });
+for (const [x, z] of [[32, 0], [32, 36], [0, 44], [-32, 36], [-28, 0]]) path(0, 0, x, z);
+path(9, -10, 30, -34); path(-9, -10, -28, 0);
+
+// 1. SPAWN: open wooden pavilion with a roof deck
+for (const [x, z] of [[4.8, 11.5], [11.5, 4.8]]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) addTrunk(x * sx, z * sz, 0.45, 6);
+box(0, 6.15, 0, 24, 0.3, 24, WOOD);
+box(-2, 2, 14.85, 8, 4, 0.5, WOOD);                               // wall for the vent and score board
+for (const x of [-3, 3]) for (const z of [-3, 3]) ball(scene, glow(0xffd27a), x, 5.7, z, 0.2, 0.28, 0.2);
+for (const [t, x, z] of [['TREE VILLAGE', 14, 0], ['MOUNTAIN', 12, 13], ['WATERFALL', 1, 17], ['SWAMP', -12, 13], ['CAVES', -15, 0], ['CANOPY', 11, -13]]) label(t, x, 1.8, z);
+
+// 2. TREE VILLAGE
+const homes = [[24, -7, 4], [34, -10, 6], [41, 0, 5], [34, 10, 7], [24, 7, 4.5]];
+homes.forEach(([x, z, h], i) => {
+  tree(x, z, 1.3, 13);
+  box(x, h, z, 5.5, 0.3, 5.5, WOOD);
+  box(x + 2.4, h + 1.1, z, 0.25, 2, 3.5, DARK); box(x, h + 1.1, z + 2.4, 3.5, 2, 0.25, DARK);
+  box(x + 0.8, h + 2.6, z + 0.8, 4, 0.25, 4, 0xc9963f);
+  const [nx, nz, nh] = homes[(i + 1) % homes.length];
+  bridge([x, h, z], [nx, nh, nz]);
+});
+bridge([16, 0.1, -7], [24, 4, -7]);                               // ramp up from the ground
+
+// 8. CANOPY: giant branches high up, reached from the village
+const high = [[24, -28], [38, -28], [40, -42], [24, -44]];
+high.forEach(([x, z], i) => {
+  tree(x, z, 1.6, 17);
+  box(x, 12, z, 6, 0.4, 6, WOOD);
+  box(x, 9, z + 2.6, 1.4, 0.5, 4, BARK); box(x - 2.6, 15, z, 4, 0.5, 1.4, BARK);
+  const [nx, nz] = high[(i + 1) % 4];
+  bridge([x, 12, z], [nx, 12, nz]);
+});
+bridge([34, 6, -10], [38, 12, -28]);
+bridge([22, 0.1, -16], [24, 12, -28]);
+
+// 4. MOUNTAIN: stepped peaks, ledges and a bridge
+for (const [px, pz, top] of [[26, 40, 4], [40, 32, 5]]) {
+  for (let i = 0; i < top; i++) {
+    const w = 10 - i * 1.6;
+    box(px, i * 2 + 1, pz, w, 2, w, i % 2 ? STONE : 0x7d828a);
+    box(px - w / 2 - 0.3, i * 2 + 1.2, pz + (i % 3 - 1) * 1.2, 0.7, 0.2, 1.2, DARK);   // climbing holds
+  }
+  mesh(scene, new THREE.ConeGeometry(1.2, 1.4, 4), 0xf4f8ff, px, top * 2 + 0.7, pz);
+}
+bridge([26, 8, 40], [40, 8, 32]);
+
+// 7. WATERFALL: cliff, ledges, river and rocks
+box(0, 7, 60, 22, 14, 5, STONE);
+for (let i = 0; i < 6; i++) box((i % 2 ? 1 : -1) * (5 + i % 3), 1.8 + i * 2.1, 56.8, 3.5, 0.3, 1.6, DARK);
+const flow = drawTex('#3fb4e0', scribble(['#ffffff', '#bfefff', '#7fd4f5'], 260, 40, 3, 0.05), 2, 3);
+const fall = new THREE.Mesh(new THREE.PlaneGeometry(7, 14), new THREE.MeshBasicMaterial({ map: flow, side: THREE.DoubleSide }));
+fall.position.set(0, 7, 57.4); scene.add(fall);
+pool(0, 52, 14, 10, 0x55c8e8, 0.03); pool(-14, 48, 18, 4, 0x55c8e8, 0.028);
+for (const [x, z, r] of [[-6, 53, 1.3], [6, 52, 1.5], [-2, 48, 0.7], [3, 46, 0.6], [-11, 48, 0.9]]) addRock(x, 0.1, z, r);
+
+// 5. SWAMP: muddy water, islands, fallen trees
+pool(-32, 38, 26, 24, 0x4a5a2a, 0.035);
+for (const [x, z] of [[-40, 32], [-33, 40], [-25, 33], [-28, 47], [-42, 46]]) { box(x, 0.15, z, 4, 0.3, 4, 0x5a4326); tree(x + 1, z + 1, 0.35, 5); }
+for (const [x, z, w, d] of [[-36.5, 36, 8, 0.9], [-29, 36.5, 0.9, 8], [-37, 44, 9, 0.9]]) box(x, 0.9, z, w, 0.8, d, BARK);
+
+// 3. CAVE SYSTEM: two tunnels and boulders
+const wall = (x, z, w, d) => box(x, 2.5, z, w, 5, d, CAVE);
+wall(-33, -9, 22, 1); wall(-33, 9, 22, 1);
+wall(-44, -3, 1, 11); wall(-44, 8, 1, 3);                         // hidden gap in the back wall
+wall(-31, -3, 14, 1); wall(-36, 3, 14, 1);
+box(-33, 5.3, 0, 23, 0.6, 19, 0x2a2530);
+for (const [x, z] of [[-26, -6], [-38, -6.5], [-28, 1], [-39, 6]]) addRock(x, 0.2, z, 1.1);
+for (let i = 0; i < 6; i++) ball(scene, glow(0xffb020), -24 - i * 3.6, 4.6, i % 2 ? 6 : -6, 0.15);
+
+// 6. CRYSTAL CAVE: secret, down a narrow tunnel behind the caves
+wall(-47.5, -10, 1, 36); wall(-44, -15, 1, 12);                    // secret tunnel
+wall(-34, -38, 27, 1); wall(-22, -28, 1, 20); wall(-31, -19, 18, 1);
+box(-35, 5.3, -28, 26, 0.6, 21, 0x2a2530);
+box(-45.8, 5.3, -6, 4, 0.6, 24, 0x2a2530);
+for (let i = 0; i < 40; i++) ball(scene, glow([0x21d4fd, 0xb06cff, 0x36f0d0, 0xff4fd8][i % 4]), -45 + (i * 7.3) % 22, i % 3 ? 0.45 : 4.6, -37 + (i * 5.9) % 17, 0.18, 0.55, 0.18);
+for (const [x, y, z] of [[-40, 1.5, -33], [-33, 2.6, -31], [-27, 1.8, -34]]) box(x, y, z, 2.4, 0.3, 2.4, 0x6d5a9a);
+
+// giant trees filling the gaps
+for (const [x, z] of [[-14, -30], [14, -26], [-12, -50], [12, -56], [-28, -52], [-44, -50], [44, -56], [-16, 26], [16, 24], [-44, 18], [44, 16], [44, -14], [-18, 58], [18, 56], [42, 56], [-44, 60], [-18, -14], [18, 40]]) tree(x, z, 0.9, 10);
+
+// only draw what is close, and add fog in the swamp
+const extra = scene.children.slice(first).map(o => {
+  o.geometry.computeBoundingSphere();
+  const s = o.geometry.boundingSphere;
+  return { o, c: s.center.clone().multiply(o.scale).add(o.position), reach: 40 + s.radius * Math.max(o.scale.x, o.scale.z) };
+});
+const prevMap = animateScenery;
+animateScenery = (t, dt) => {
+  prevMap(t, dt);
+  flow.offset.y = (flow.offset.y + dt * 0.9) % 1;
+  const vr = renderer.xr.isPresenting;
+  for (const e of extra) e.o.visible = !vr || Math.hypot(e.c.x - headPos.x, e.c.z - headPos.z) < e.reach;
+  const misty = !inFacility && Math.hypot(headPos.x + 32, headPos.z - 38) < 16;
+  const dark = mode === 'monster';
+  scene.fog.near = misty ? 2 : dark ? 6 : 14;
+  scene.fog.far = misty ? 18 : dark ? 32 : 48;
+};
+} catch (e) { showError('New map did not load: ' + e.message); }
+</script>
+<script>
+(async () => {
+  const say = t => document.body.textContent = t;
+  try {
+    const r = await fetch('index.html', { cache: 'no-store' });
+    if (!r.ok) return say('Could not find index.html next to this file.');
+    let s = await r.text();
+    const map = document.getElementById('map').textContent;
+    const missing = [];
+    const at = (a, fn) => { const i = s.indexOf(a); if (i < 0) missing.push(a); else s = fn(i, a); };
+    const before = (a, t) => at(a, i => s.slice(0, i) + t + s.slice(i));
+    const swap = (a, b) => at(a, i => s.slice(0, i) + b + s.slice(i + a.length));
+    swap('const colliders = [];', `const colliders = [];
+const oldMap = new Set(), oldCol = new Set();
+let seenMap, seenCol;
+function mapStart() { seenMap = new Set(scene.children); seenCol = new Set(colliders); }
+function mapEnd() {
+  scene.children.forEach(o => { if (!seenMap.has(o)) oldMap.add(o); });
+  colliders.forEach(c => { if (!seenCol.has(c)) oldCol.add(c); });
+}`);
+    const H = '/* ================= ';
+    for (const [a, b] of [[H + 'JUNGLE LOBBY', H + 'GAMEMODE ROOM'], ['// trees, rocks and climbing platforms', H + 'MONKEYS'],
+      [H + 'BETTER WATERFALL', H + 'MIC AND TALKING'], [H + 'V15:', H + 'V16:'], [H + 'V18:', '// list of who is in your room'], [H + 'V22:', H + 'V21:']]) {
+      before(a, 'mapStart();\n'); before(b, 'mapEnd();\n');
+    }
+    before(H + 'MAIN LOOP', map);
+    swap('const onIce = ', 'const onIce = false && ');
+    swap('[[12, 19], [-12, 32], [-3, -32], [0, -54], [-31, 0], [31, 0], [0, 89], [0, -88], [0, -131]]',
+         '[[33, 24], [0, 40], [-34, -28], [30, -36], [-32, 0], [31, 0], [-32, 38]]');
+    swap('Math.hypot(headPos.x + 25.5, headPos.z - 6.5) / 11', 'Math.hypot(headPos.x, headPos.z - 53) / 18');
+    if (missing.length) return say('index.html does not match V12. Missing: ' + missing.join(' | '));
+    document.open(); document.write(s); document.close();
+  } catch (e) { say('Could not load: ' + e.message); }
+})();
+</script>
+</body>
