@@ -196,10 +196,10 @@ animateScenery = (t, dt) => {
 /* ================= V25: DETAILED MONKEYS AND LIVING JUNGLE ================= */
 try {
 const tri = [];                                       // one shared coat of fur spikes
-for (let i = 0; i < 420; i++) {
-  const y = 1 - (i + 0.5) / 210, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+for (let i = 0; i < 150; i++) {
+  const y = 1 - (i + 0.5) / 75, r = Math.sqrt(1 - y * y), a = i * 2.39996;
   const d = V(Math.cos(a) * r, y, Math.sin(a) * r), s = V(-d.z, 0, d.x).setLength(0.07), u = d.clone().cross(s).setLength(0.07);
-  const tip = d.clone().multiplyScalar(1.17); tip.y -= 0.1;
+  const tip = d.clone().multiplyScalar(1.07); tip.y -= 0.05;
   const base = [s, u.clone().addScaledVector(s, -0.5), u.clone().negate().addScaledVector(s, -0.5)].map(o => d.clone().multiplyScalar(0.96).add(o));
   for (let k = 0; k < 3; k++) tri.push({ d, p: [base[k], base[(k + 1) % 3], tip] });
 }
@@ -323,6 +323,99 @@ animateScenery = (t, dt) => {
   fallers.visible = !inFacility;
 };
 } catch (e) { showError('Extra details did not load: ' + e.message); }
+/* ================= V26: HUGE TAG MAP, SNOW, SUNSETS AND NIGHT ================= */
+try {
+// take down the old west, north and south walls
+const isWall = (w, h, d) => h === 8 && (w === 100 || (d === 132 && w === 1));
+for (let i = colliders.length - 1; i >= 0; i--) {
+  const c = colliders[i];
+  if (c.type === 'box' && isWall(c.max.x - c.min.x, c.max.y - c.min.y, c.max.z - c.min.z) && !(c.min.x > 48)) colliders.splice(i, 1);
+}
+scene.children.filter(o => { const p = o.geometry?.parameters; return p && isWall(p.width, p.height, p.depth) && o.position.x < 48; }).forEach(o => scene.remove(o));
+
+addBox(-100, -1, 0, 100, 2, 300, 0x4f8f34);                 // west jungle
+addBox(0, -1, 108, 100, 2, 84, 0x4f8f34);                   // south jungle
+addBox(0, -1, -108, 100, 2, 84, 0xeef4ff);                  // north snow land
+mesh(scene, new THREE.BoxGeometry(100, 0.02, 84), 0xeef4ff, -100, 0.012, -108);
+for (const z of [-150, 150]) addBox(-50, 4, z, 200, 8, 1, 0x236b2c);
+addBox(-150, 4, 0, 1, 8, 300, 0x236b2c);
+for (const z of [-108, 108]) addBox(49.5, 4, z, 1, 8, 84, 0x236b2c);
+
+// playgrounds made for chasing: towers, jump blocks, tunnels, tree forts
+const first = scene.children.length;
+const spots = [];
+for (let x = -135; x <= 40; x += 25) for (let z = -135; z <= 135; z += 27)
+  if (x < -62 || Math.abs(z) > 80) spots.push([x, z]);
+spots.forEach(([x, z], i) => {
+  const snowy = z < -66, kind = i % 4, rock = snowy ? 0xb9d4ee : 0x6f747a;
+  if (kind === 0) {                                          // tree fort with steps
+    addTrunk(x, z, 1, 9);
+    ball(scene, snowy ? 0xf4f8ff : 0x2f9e3a, x, 10, z, 3.5, 2.2, 3.5);
+    addBox(x, 4, z, 6, 0.3, 6, 0xa4703c);
+    for (let k = 0; k < 4; k++) addBox(x + 7 - k, 0.8 + k * 0.85, z + 3.8, 1.2, 0.25, 1.6, 0x6b4320);
+  } else if (kind === 1) {                                   // jump blocks
+    for (let k = 0; k < 5; k++) addBox(x + Math.cos(k * 1.26) * 4, (1 + k * 0.6) / 2, z + Math.sin(k * 1.26) * 4, 2, 1 + k * 0.6, 2, rock);
+  } else if (kind === 2) {                                   // tunnel to lose your chaser
+    for (const s of [-1.5, 1.5]) addBox(x + s, 1.2, z, 0.5, 2.4, 7, rock);
+    addBox(x, 2.55, z, 3.5, 0.3, 7, 0xa4703c);
+    for (const s of [-5, 5]) addBox(x + s, 0.6, z, 3, 1.2, 1, rock);
+  } else {                                                   // trees to dodge around
+    for (let k = 0; k < 3; k++) {
+      const tx = x + Math.cos(k * 2.1) * 5, tz = z + Math.sin(k * 2.1) * 5;
+      addTrunk(tx, tz, 0.6, 7);
+      mesh(scene, new THREE.ConeGeometry(2.4, 4, 8), snowy ? 0xf4f8ff : 0x25662c, tx, 8, tz);
+    }
+  }
+});
+const far = scene.children.slice(first);
+
+// day, sunset, night, sunrise: one full loop every 4 minutes
+const C = h => new THREE.Color(h);
+const keys = [   // time, horizon, top, sunlight, brightness
+  [0, C(0xbfe3d0), C(0x3f8fd0), C(0xfff0d0), 2.1], [50, C(0xbfe3d0), C(0x3f8fd0), C(0xfff0d0), 2.1],
+  [85, C(0xff8a3d), C(0x6a3a8a), C(0xff7a30), 1.5], [115, C(0x14224a), C(0x02040f), C(0x7090ff), 0.7],
+  [185, C(0x14224a), C(0x02040f), C(0x7090ff), 0.7], [215, C(0xffa0a0), C(0x5a70c0), C(0xffb080), 1.4],
+  [240, C(0xbfe3d0), C(0x3f8fd0), C(0xfff0d0), 2.1]];
+const horizon = C(0), top = C(0);
+const sunBall = ball(scene, glow(0xffd25a), 0, 0, 0, 4), moonBall = ball(scene, glow(0xdfe8ff), 0, 0, 0, 3);
+
+// falling snow around you in the snow land
+const flakeGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 700 }, () => V(Math.random() * 30 - 15, Math.random() * 12, Math.random() * 30 - 15)));
+const flakes = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07 }));
+flakes.frustumCulled = false;
+scene.add(flakes);
+
+let day = 55;                                               // starts just before sunset
+const prevBig = animateScenery;
+animateScenery = (t, dt) => {
+  prevBig(t, dt);
+  const vr = renderer.xr.isPresenting;
+  for (const o of far) o.visible = !vr || Math.hypot(o.position.x - headPos.x, o.position.z - headPos.z) < 50;
+  flakes.visible = !inFacility && headPos.z < -66;
+  flakes.position.set(headPos.x, 0, headPos.z);
+  const p = flakeGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, (p.getY(i) - dt * 1.2 + 12) % 12);
+  p.needsUpdate = true;
+
+  day = (day + dt) % 240;
+  const scary = mode === 'monster';
+  sunBall.visible = moonBall.visible = !scary && !inFacility;
+  if (scary || inFacility) return;
+  const i = keys.findIndex(k => k[0] > day), a = keys[i - 1], b = keys[i], f = (day - a[0]) / (b[0] - a[0]);
+  horizon.copy(a[1]).lerp(b[1], f); top.copy(a[2]).lerp(b[2], f);
+  skyMat.uniforms.low.value.copy(horizon); skyMat.uniforms.high.value.copy(top);
+  scene.background.copy(horizon); scene.fog.color.copy(horizon);
+  sun.color.copy(a[3]).lerp(b[3], f);
+  hemi.color.setHex(0xe8f4ff).lerp(sun.color, 0.4);
+  hemi.intensity = a[4] + (b[4] - a[4]) * f;
+  sun.intensity = hemi.intensity * 0.8;
+  stars.visible = day > 100 && day < 200;
+  stars.position.set(headPos.x, 0, headPos.z);
+  const ang = (day + 20) / 120 * Math.PI;                   // sun sets, then the moon rises
+  sunBall.position.set(headPos.x + Math.cos(ang) * 70, Math.sin(ang) * 45, headPos.z - 30);
+  moonBall.position.set(headPos.x - Math.cos(ang) * 70, -Math.sin(ang) * 45, headPos.z - 30);
+};
+} catch (e) { showError('Big map did not load: ' + e.message); }
 </script>
 <script>
 (async () => {
