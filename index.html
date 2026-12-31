@@ -3847,6 +3847,249 @@ animateScenery = (t, dt) => {
   }
 };
 }
+/* ================= V24: LIMBS (online Monster Hunt) ================= */
+{
+const HEAD_START = 8, ROUND = 180, PULL = 0.55;       // PULL = how far to yank before it pops off
+const hunt = () => mode === 'monster' && netGame();
+const has = (part, id) => game.it.includes(part + id);
+const lost = side => hunt() && !has('x', net.id) && has(side ? 'R' : 'L', net.id);
+
+/* ---- send the grip buttons too ---- */
+const state24 = myState;
+myState = () => ({ ...state24(), grip: hands.map(h => !!h.pad?.buttons[1]?.pressed) });
+const check24 = checkState;
+checkState = s => { const o = check24(s); if (o) o.grip = [!!s.grip?.[0], !!s.grip?.[1]]; return o; };
+
+/* ---- where the body parts are. L/R = arms, H = head, T = torso ---- */
+const q = new THREE.Quaternion();
+function zones(p) {
+  const head = V(p[0], p[1], p[2]);
+  const side = V(1, 0, 0).applyQuaternion(q.set(p[3], p[4], p[5], p[6]).normalize()).setY(0).normalize();
+  const arm = (s, i) => {
+    const hand = V(p[i], p[i + 1], p[i + 2]);
+    const mid = head.clone().addScaledVector(side, s * 0.19).add(V(0, -0.23, 0)).lerp(hand, 0.6);
+    return [hand, mid];
+  };
+  return { L: arm(-1, 7), R: arm(1, 14), H: [head], T: [head.clone().add(V(0, -0.43, 0))] };
+}
+
+/* ---- host decides: monster squeezes grip on a part, then pulls ---- */
+let time = 0, rest = 0, grabs = [null, null];
+const newRound = old => {
+  const c = playingIds().filter(id => id !== old);
+  game.it = [c[Math.floor(Math.random() * c.length)], 0, ''];
+  time = rest = 0;
+  grabs = [null, null];
+};
+const tag24 = hostTag;
+hostTag = dt => {
+  if (game.mode !== 'monster') return tag24(dt);
+  const ids = playingIds();
+  if (ids.length < 2) { game.it = []; return; }
+  if (!ids.includes(game.it[0])) return newRound();
+  if (rest > 0) { if ((rest -= dt) <= 0) newRound(game.it[0]); return; }
+  game.it = game.it.filter((e, i) => i < 3 || e[0] !== 'g');        // grab markers are rebuilt
+  const it = game.it;
+  it[1] = Math.floor(time += dt);
+  const alive = () => ids.filter(id => id !== it[0] && !has('x', id));
+  if (time >= HEAD_START) {
+    const m = net.players[it[0]];
+    [0, 1].forEach(n => {
+      if (!m.grip?.[n]) { grabs[n] = null; return; }
+      const i = 7 + n * 7, claw = V(m.pose[i], m.pose[i + 1], m.pose[i + 2]);
+      let g = grabs[n];
+      if (g?.done) return;                                            // let go before grabbing again
+      if (g && !alive().includes(g.id)) g = grabs[n] = null;
+      if (!g) {
+        let best = 0.3;
+        for (const id of alive()) {
+          const z = zones(net.players[id].pose);
+          for (const part in z) {
+            if ((part === 'L' || part === 'R') && has(part, id)) continue;
+            for (const point of z[part]) {
+              const d = point.distanceTo(claw);
+              if (d < best) { best = d; g = grabs[n] = { id, part, start: claw.clone().sub(z.H[0]) }; }
+            }
+          }
+        }
+      }
+      if (!g) return;
+      const head = zones(net.players[g.id].pose).H[0];
+      if (claw.clone().sub(head).distanceTo(g.start) > PULL) {       // POP!
+        const flag = g.part === 'H' || g.part === 'T' ? 'x' : g.part;
+        if (flag === 'x') it.push((g.part === 'H' ? 'h' : 't') + g.id);
+        if (!has(flag, g.id)) it.push(flag + g.id);
+        g.done = true;
+      } else it.push('g' + n + g.part + g.id);
+    });
+  }
+  if (!alive().length || time > ROUND) { it[2] = alive().length ? 'RUNNERS WIN!' : 'MONSTER WINS!'; rest = 6; }
+};
+
+/* ---- missing arms can't climb or push. No arms = stuck ---- */
+const move24 = move;
+move = dt => {
+  const off = [];
+  hands.forEach((h, n) => {
+    if (lost(n)) { off.push([h, h.ctrl]); h.ctrl = null; h.touching = false; }
+    else if (h.pos.y < -50 && h.ctrl) { findTarget(h); h.pos.copy(h.target); }
+  });
+  if (lost(0) && lost(1)) { velocity.x = velocity.z = 0; velocity.y = Math.min(0, velocity.y); history = []; wasPlanted = false; }
+  move24(dt);
+  off.forEach(([h, c]) => h.ctrl = c);
+};
+const draw24 = drawPlayer;
+drawPlayer = dt => {
+  draw24(dt);
+  hands.forEach((h, n) => {
+    if (!lost(n)) return;
+    h.g.visible = h.arm.visible = h.shoulderCap.visible = false;
+    h.pos.y = -99;                                                    // a missing hand can't slap buttons
+  });
+};
+
+/* ---- round messages ---- */
+let lastIt = null, wasDead = false;
+const monster24 = updateMonster;
+updateMonster = dt => {
+  if (!hunt()) { lastIt = null; monster24(dt); return; }
+  clock += dt;
+  monster.visible = false;
+  const [id, t = 0, win] = game.it, me = id === net.id, dead = has('x', net.id);
+  if (id && id !== lastIt) {
+    lastIt = id; wasDead = false;
+    setHunter(me);
+    if (me) useVent(3, 20); else respawn();
+    announce(me ? 'GRIP AND PULL!' : 'RUN AND HIDE!');
+    roar();
+  }
+  if (dead && !wasDead) { respawn(); announce('ELIMINATED!'); }
+  wasDead = dead;
+  const arms = 2 - lost(0) - lost(1);
+  const state = win || (me ? (t < HEAD_START ? 'WAIT ' + (HEAD_START - t) : 'HUNT THEM!')
+    : dead ? 'OUT' : arms === 0 ? "CAN'T MOVE!" : arms === 1 ? 'ONE ARM!' : 'RUN!');
+  const rows = ['MONSTER HUNT', state, 'Time: ' + Math.max(0, ROUND - t)];
+  board.setText(rows); lobbyBoard.setText(rows); watch.setText([state]);
+};
+
+/* ---- flying pieces, blood and stretching ---- */
+const bits = [], seen = new Set(), springs = new Map();
+function popOff(id, part) {
+  const p = net.players[id]?.pose;
+  if (!p || p.length !== 21) return;
+  const at = zones(p)[part][0], look = id === net.id ? look_() : net.players[id].look;
+  const fur = mat(FURS[look[0]]);
+  const g = new THREE.Group();
+  if (part === 'H') { ball(g, fur, 0, 0, 0, 0.17); ball(g, 0xf2b98a, 0, -0.02, -0.12, 0.11, 0.1, 0.07); }
+  else if (part === 'T') ball(g, fur, 0, 0, 0, 0.19, 0.25, 0.15);
+  else { ball(g, fur, 0, 0, 0, 0.06, 0.24, 0.06); ball(g, 0x4a2c18, 0, -0.25, 0, 0.06); }
+  g.position.copy(at);
+  scene.add(g);
+  bits.push({ g, v: V(Math.random() * 3 - 1.5, 3, Math.random() * 3 - 1.5), life: 6 });
+  bleed(at, 30);
+}
+const look_ = () => [look.fur, look.hat, look.face];
+
+const scenery24 = animateScenery;
+animateScenery = (t, dt) => {
+  scenery24(t, dt);
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const b = bits[i];
+    b.v.y -= 9.8 * dt;
+    b.g.position.addScaledVector(b.v, dt);
+    if (b.g.position.y < 0.12) { b.g.position.y = 0.12; b.v.set(b.v.x * 0.7, Math.abs(b.v.y) * 0.5, b.v.z * 0.7); }
+    else b.g.rotation.x += dt * 8;
+    if ((b.life -= dt) <= 0) { scene.remove(b.g); bits.splice(i, 1); }
+  }
+  for (const a of remotes.values()) { a.head.scale.setScalar(1); a.body.scale.setScalar(1); }
+  if (!hunt()) { seen.clear(); springs.clear(); return; }
+
+  for (const e of [...seen]) if (!game.it.includes(e)) seen.delete(e);
+  for (const e of game.it.slice(3)) {
+    if (seen.has(e) || !'LRht'.includes(e[0])) continue;
+    seen.add(e);
+    popOff(e.slice(1), e[0] === 'h' ? 'H' : e[0] === 't' ? 'T' : e[0]);
+  }
+
+  const m = net.players[game.it[0]]?.pose;
+  const held = new Set();
+  if (m?.length === 21) for (const e of game.it.slice(3)) {
+    if (e[0] !== 'g') continue;
+    const n = +e[1], part = e[2], id = e.slice(3), p = net.players[id]?.pose;
+    if (p?.length !== 21) continue;
+    const i = 7 + n * 7, o = V(m[i], m[i + 1], m[i + 2]).sub(zones(p)[part][0]).clampLength(0, 1.2);
+    springs.set(part + id, { part, id, o, s: V() });
+    held.add(part + id);
+  }
+  for (const [key, w] of springs) {
+    if (!held.has(key)) {                                             // let go: jelly snap back
+      w.s.addScaledVector(w.o, -220 * dt).multiplyScalar(Math.max(0, 1 - 9 * dt));
+      w.o.addScaledVector(w.s, dt);
+      if (w.o.lengthSq() < 0.0001 && w.s.lengthSq() < 0.01) { springs.delete(key); continue; }
+    }
+    const p = net.players[w.id]?.pose, mine = w.id === net.id, a = remotes.get(w.id);
+    if (p?.length !== 21 || has('x', w.id)) { springs.delete(key); continue; }
+    if (w.part === 'L' || w.part === 'R') {
+      if (has(w.part, w.id)) { springs.delete(key); continue; }
+      const n = w.part === 'R' ? 1 : 0, l = mine ? hands[n] : a?.limbs[n];
+      if (!l) continue;
+      const end = zones(p)[w.part][0].add(w.o);
+      const shoulder = zones(p).H[0].add(V(n ? 0.19 : -0.19, -0.23, 0).applyQuaternion(q.set(p[3], p[4], p[5], p[6]).normalize()));
+      const elbow = shoulder.clone().lerp(end, 0.5);
+      l.g.position.copy(end);
+      shapeArm(l.arm, shoulder, elbow, end, V(1, 0, 0));
+    } else if (a) {
+      const k = Math.min(1.2, w.o.length());
+      (w.part === 'H' ? a.head : a.body).scale.set(1 - k * 0.3, 1 + k * 1.3, 1 - k * 0.3);
+    }
+  }
+  for (const [id, a] of remotes) ['L', 'R'].forEach((part, n) => {
+    if (has(part, id)) a.limbs[n].g.visible = a.limbs[n].arm.visible = false;
+  });
+};
+}
+/* ================= V25: FINGERS, LESS LAG, MIC BUTTON ================= */
+{
+/* ---- fingers: trigger = pointer, grip = bottom finger, thumb rest = thumb ---- */
+const draw25 = drawPlayer;
+drawPlayer = dt => {
+  draw25(dt);
+  for (const h of hands) {
+    const b = h.pad?.buttons || [];
+    const press = [
+      Math.max(b[0]?.value || 0, b[0]?.touched ? 0.25 : 0),
+      b[1]?.value || 0,
+      [3, 4, 5, 6].some(i => b[i]?.pressed || b[i]?.touched) ? 1 : 0
+    ];
+    h.fingers.forEach((f, i) => {
+      f.mine = (f.mine || 0) + (press[i] - (f.mine || 0)) * Math.min(1, dt * 18);
+      f.j1.rotation.y = h.side * (0.1 + f.mine * 1.2);
+      f.j2.rotation.y = h.side * (0.15 + f.mine * 1.3);
+    });
+  }
+};
+
+/* ---- click the LEFT stick to turn your mic on or off ---- */
+let micReady = true;
+const sticks25 = sticks;
+sticks = () => {
+  sticks25();
+  const click = !!hands[0].pad?.buttons[3]?.pressed;
+  if (click && micReady) toggleMic();
+  micReady = !click;
+};
+
+/* ---- less lag ---- */
+renderer.xr.setFramebufferScaleFactor(0.75);
+const simple = new THREE.SphereGeometry(1, 12, 9);
+scene.traverse(o => {
+  if (o.isInstancedMesh) o.visible = false;                 // grass, ferns, flowers, mushrooms
+  else if (o.geometry === SPHERE && Math.max(o.scale.x, o.scale.y, o.scale.z) < 0.3) o.geometry = simple;
+});
+[...flies, ...foam, ...mist, ...spray.map(s => s.m)].forEach(o => o.visible = false);
+mirrors.forEach(m => m.getRenderTarget().setSize(192, 192));
+}
+
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
