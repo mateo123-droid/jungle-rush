@@ -3718,6 +3718,135 @@ animateScenery = (t, dt) => {
     m.g.visible = mode === 'monster' && !inFacility && Math.hypot(headPos.x - m.x, headPos.z - m.z) < 30;
 };
 } catch (e) { showError('Area monsters did not load: ' + e.message); }
+/* ================= V23: ONLINE MONSTER HUNT ================= */
+{
+// remove TAG and BANANAS
+for (const x of [-1.5, 1.5]) {
+  const i = buttons.findIndex(b => b.cap.position.x === x && b.cap.position.z === -21);
+  if (i >= 0) buttons.splice(i, 1);
+  scene.children.filter(o => o.position.x === x && o.position.z === -21).forEach(o => scene.remove(o));
+}
+enterHunt = () => {};                        // no more monster room
+
+// no automatic wall run; hands slide on walls unless you hold grip
+const solidV23 = resolveSphere;
+resolveSphere = (p, r, n) => r === 0.7 ? false : solidV23(p, r, n);
+const HEAD_START = 8, ROUND = 180;
+const hunt = () => mode === 'monster' && netGame();
+const moveV23 = move;
+move = dt => {
+  if (hunt() && game.it[0] === net.id && game.it[1] < HEAD_START) {
+    velocity.set(0, 0, 0); hands.forEach(h => h.touching = false); return;
+  }
+  moveV23(dt);
+  for (const h of hands)
+    if (h.touching && h.normal.y < 0.5 && !h.pad?.buttons[1]?.pressed) h.anchor.y -= 1.1 * dt;
+};
+
+// online rules. game.it = [monster, seconds, winner, ...'x' + caught ids]
+SHARED.splice(SHARED.indexOf('tag'), 1, 'monster');
+netGame = () => !!net.id && (mode === 'monster' || mode === 'infect') && playingIds().length > 1;
+let time = 0, rest = 0;
+const newRound = old => {
+  const c = playingIds().filter(id => id !== old);
+  game.it = [c[Math.floor(Math.random() * c.length)], 0, ''];
+  time = rest = 0;
+};
+const tagV23 = hostTag;
+hostTag = dt => {
+  if (game.mode !== 'monster') return tagV23(dt);
+  const ids = playingIds(), it = game.it;
+  if (ids.length < 2) { game.it = []; return; }
+  if (!ids.includes(it[0])) return newRound();
+  if (rest > 0) { if ((rest -= dt) <= 0) newRound(it[0]); return; }
+  it[1] = Math.floor(time += dt);
+  const alive = ids.filter(id => id !== it[0] && !it.includes('x' + id));
+  if (!alive.length || time > ROUND) { it[2] = alive.length ? 'RUNNERS WIN!' : 'MONSTER WINS!'; rest = 6; return; }
+  if (time < HEAD_START) return;
+  const h = net.players[it[0]].pose;
+  for (const id of alive) {
+    const o = net.players[id].pose;
+    if ([0, 7, 14].some(i => near(h, i, o[0], o[1], o[2]) || near(h, i, o[0], o[1] - 0.4, o[2]))) it.push('x' + id);
+  }
+};
+
+let lastIt = null, wasDead = false;
+const monsterV23 = updateMonster;
+updateMonster = dt => {
+  if (!hunt()) { lastIt = null; monsterV23(dt); return; }
+  clock += dt;
+  monster.visible = false;
+  const [id, t = 0, win] = game.it, me = id === net.id, dead = game.it.includes('x' + net.id);
+  if (id && id !== lastIt) {
+    lastIt = id; wasDead = false;
+    setHunter(me);
+    if (me) useVent(3, 20); else respawn();
+    announce(me ? 'YOU ARE THE MONSTER' : 'RUN AND HIDE!');
+    roar();
+  }
+  if (dead && !wasDead) { bleed(headPos, 15); respawn(); announce('YOU GOT CAUGHT!'); }
+  wasDead = dead;
+  const state = win || (me ? (t < HEAD_START ? 'WAIT ' + (HEAD_START - t) : 'HUNT THEM!') : dead ? 'CAUGHT' : 'RUN!');
+  const rows = ['MONSTER HUNT', state, 'Time: ' + Math.max(0, ROUND - t)];
+  board.setText(rows); lobbyBoard.setText(rows); watch.setText([state]);
+};
+
+// solo: getting caught restarts you in the jungle
+enterFacility = () => { caughtShow = 4; hurt = 0.6; resetMonster(); respawn(); announce('CAUGHT!'); roar(); };
+
+// more monster detail
+const ember = glow(0xff3a10);
+function detail(g) {
+  const torso = g.children.find(o => o.isGroup && o.position.y === 1.15);
+  const head = g.children.find(o => o.isGroup && o.position.y === 2.15);
+  if (!torso || !head) return;
+  const cone = (p, x, y, z, r, len, c) => mesh(p, new THREE.ConeGeometry(r, len, 7), c, x, y, z);
+  for (let i = 0; i < 6; i++) {
+    const c = mesh(torso, new THREE.BoxGeometry(0.025, 0.2, 0.02), 0xff3a10, Math.sin(i * 2.4) * 0.25, 0.3 - i * 0.13, -0.44);
+    c.material = ember; c.rotation.z = Math.sin(i * 5);
+  }
+  ball(torso, ember, 0, 0.2, -0.46, 0.09, 0.11, 0.05);                 // glowing heart
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) cone(torso, s * (0.42 + i * 0.13), 0.68 - i * 0.07, 0, 0.06, 0.3, 0xcfc6b0).rotation.z = -s * (0.25 + i * 0.3);
+    ball(head, ember, s * 0.24, 0.02, -0.29, 0.025, 0.018, 0.015);     // extra eyes
+    cone(head, s * 0.4, 0.08, 0.03, 0.09, 0.3, 0x6a3a44).rotation.z = -s * 1.35;   // ears
+    cone(head, s * 0.17, -0.3, -0.36, 0.035, 0.2, 0xe6dcc0).rotation.x = -0.35;    // tusks
+    ball(head, 0xcfe8d0, s * 0.09, -0.4, -0.4, 0.012, 0.07, 0.012);    // drool
+  }
+}
+const netBeast = makeBeast();
+netBeast.g.children.forEach(o => { if (o.isMesh) o.visible = false; });
+netBeast.g.scale.setScalar(0.6);
+scene.children.filter(o => o.isGroup).forEach(detail);
+
+const sceneryV23 = animateScenery;
+animateScenery = (t, dt) => {
+  sceneryV23(t, dt);
+  netBeast.g.visible = false;
+    if (!hunt()) { lastIt = null; if (mode === 'monster') { monster.visible = true; if (hunting) setHunter(false); } return; }
+  scene.children.forEach(o => {                       // hide the computer monsters online
+    if (o !== netBeast.g && o.isGroup && o.children.some(c => c.position.y === 2.15)) o.visible = false;
+  });
+  for (const [id, a] of remotes) {
+    const isIt = id === game.it[0];
+    if (!isIt && !game.it.includes('x' + id)) continue;
+    const show = a.head.visible;
+    [a.head, a.body, a.tag, ...a.limbs.flatMap(l => [l.g, l.arm])].forEach(o => o.visible = false);
+    if (!isIt || !show) continue;
+    const g = netBeast.g, f = V(0, 0, -1).applyQuaternion(a.head.quaternion);
+    g.visible = true;
+    g.position.copy(a.head.position).y -= 1.29;
+    g.rotation.y = Math.atan2(-f.x, -f.z);
+    g.updateMatrixWorld(true);
+    netBeast.claws.forEach((c, i) => {                // claws follow their real hands
+      const d = g.worldToLocal(a.limbs[i].g.position.clone()).sub(c.position);
+      c.scale.y = THREE.MathUtils.clamp(d.length() / 1.3, 0.5, 2);
+      c.quaternion.setFromUnitVectors(DOWN, d.normalize());
+    });
+    monster.position.set(g.position.x, 0, g.position.z);
+  }
+};
+}
 /* ================= MAIN LOOP ================= */
 const timer = new THREE.Clock();
 renderer.setAnimationLoop(() => {
