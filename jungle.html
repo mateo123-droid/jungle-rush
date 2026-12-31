@@ -516,12 +516,15 @@ for (let i = 0; i < 18; i++) bugs.push(ball(temple, glow(0xfff27a), Math.sin(i *
 const OWNER_PRINT = '3d318a0045d9f41e39a5eb94de018920348814545adef1cbfdf4fc22a8cc8eae';
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
   .map(b => b.toString(16).padStart(2, '0')).join('');
-const checked = new Map();                     // token -> is it really the owner
-const isOwner = token => {
-  if (!token) return false;
-  if (!checked.has(token)) { checked.set(token, false); sha(token).then(h => checked.set(token, h === OWNER_PRINT)); }
+const MOD_PRINT = '124669edc24a6d67059492f3dc0cc5cb20840a768011fe9cec778d797d15e315';
+const rankFor = print => print === OWNER_PRINT ? 'owner' : print === MOD_PRINT ? 'mod' : '';
+const checked = new Map();                     // token -> 'owner', 'mod' or ''
+const rank = token => {
+  if (!token) return '';
+  if (!checked.has(token)) { checked.set(token, ''); sha(token).then(h => checked.set(token, rankFor(h))); }
   return checked.get(token);
 };
+const isOwner = token => rank(token) === 'owner';
 const BAD = /FUCK|SHIT|BITCH|CUNT|NIGG|FAG|DICK|PUSSY|PENIS|PORN|SEX|RAPE|NAZI|COCK|WHORE|SLUT/;
 let typed = '';
 try {
@@ -580,11 +583,15 @@ async function press(label) {
     const text = typed.trim();
     if (!text) return show('Type a name first');
     const token = await sha(text);
-    if (await sha(token) === OWNER_PRINT) {
-      ownToken = token; checked.set(token, true); typed = '';
+    const role = rankFor(await sha(token));
+    if (role) {
+      typed = '';
+      checked.set(token, role);
+      if (role === 'mod' && isOwner(ownToken)) return show('You are already the owner');
+      ownToken = token;
       try { localStorage.setItem('jungleRushOwner', token); } catch (e) {}
       fanfare();
-      return show('OWNER TAG UNLOCKED!');
+      return show(role === 'owner' ? 'OWNER TAG UNLOCKED!' : 'MOD TAG UNLOCKED!');
     }
     if (text.length > 10) return show('10 letters max');
     if (BAD.test(text.replace(/ /g, ''))) return show('Pick a nicer name');
@@ -634,6 +641,11 @@ const ownerPlate = () => {
   s.position.y = 0.14;
   return s;
 };
+const modPlate = () => {
+  const s = makeSign(0.42, 0.13, ['\u2605 MOD \u2605'], '#1d4f9e');
+  s.position.y = 0.14;
+  return s;
+};
 const oldDraw = drawAvatar;
 drawAvatar = (a, s, it, dt) => {
   oldDraw(a, s, it, dt);
@@ -641,10 +653,13 @@ drawAvatar = (a, s, it, dt) => {
     a.tag.scale.setScalar(1.25);
     a.plate = ownerPlate();
     a.tag.add(a.plate);
+    a.badge = modPlate();
+    a.tag.add(a.badge);
     a.crown = bananaCrown();
     a.head.add(a.crown);
   }
   a.plate.visible = a.crown.visible = isOwner(s.own);
+  a.badge.visible = rank(s.own) === 'mod';
 };
 // your own tag, seen in mirrors (flipped so it reads the right way)
 const myTag = new THREE.Group();
@@ -652,9 +667,53 @@ myTag.position.y = 0.42;
 myTag.rotation.y = Math.PI;
 myTag.scale.x = -1;
 const myPlate = makeSign(0.5, 0.13, [myName]), myOwner = ownerPlate(), myCrown = bananaCrown();
-myTag.add(myPlate, myOwner);
+const myMod = modPlate();
+myTag.add(myPlate, myOwner, myMod);
 playerHead.add(myTag, myCrown);
 
+/* ---------- MODERATORS: they can kick, only the owner can ban ---------- */
+function removePlayer(id, ban) {                       // runs on the host
+  const who = net.conns.get(id);
+  if (!who) return;
+  if (ban) net.banned.add(who.uid);
+  who.c.send({ t: 'no', why: ban ? 'BANNED' : 'KICKED' });
+  setTimeout(() => who.c.close(), 500);
+  net.conns.delete(id);
+  delete net.players[id];
+}
+function allowed(by, targetToken, ban) {
+  if (by === 'owner') return !isOwner(targetToken);
+  return by === 'mod' && !ban && !rank(targetToken);   // mods cannot ban, or kick staff
+}
+modKick = async (from, d) => {                         // a player asked the host to remove someone
+  const own = id => net.players[id]?.own || '';
+  for (const t of [own(from), own(d.id)])              // finish checking both codes before deciding
+    if (t) checked.set(t, rankFor(await sha(t)));
+  if (net.players[d.id] && d.id !== from && allowed(rank(own(from)), own(d.id), !!d.ban)) removePlayer(d.id, !!d.ban);
+};
+const _kick = V();
+let kickWait = 0;
+modPlayers = () => {
+  if ((!mod.owner && !mod.helper) || kickWait > performance.now()) return;
+  for (const stick of sticksList) {
+    if (!stick.hand) continue;
+    stick.g.updateMatrixWorld(true);
+    stick.g.localToWorld(_kick.set(0, 0, -0.65));
+    for (const [id, a] of remotes) {
+      if (!a.head.visible || _kick.distanceTo(a.head.position) > 0.45) continue;
+      const ban = stick.kind === 'BAN';
+      const by = mod.owner ? 'owner' : 'mod';
+      kickWait = performance.now() + 1500;
+      pulse(stick.hand, 1, 200);
+      if (id === 'host') return announce('CANNOT REMOVE THE HOST');
+      if (!allowed(by, net.players[id]?.own, ban)) return announce('NOT ALLOWED');
+      if (net.host) removePlayer(id, ban);
+      else if (mod.owner && !isOwner(ownToken)) return announce('TYPE YOUR OWNER CODE FIRST');
+      else net.up.send({ t: 'kick', id, ban });
+      return announce(ban ? 'BANNED!' : 'KICKED!');
+    }
+  }
+};
 const prevTemple = animateScenery;
 animateScenery = (t, dt) => {
   prevTemple(t, dt);
@@ -662,6 +721,9 @@ animateScenery = (t, dt) => {
   temple.visible = desk.visible = !vr || (!inFacility && Math.hypot(headPos.x, headPos.z + 20) < 34);
   myPlate.setText([myName]);
   myOwner.visible = myCrown.visible = isOwner(ownToken);
+  myMod.visible = rank(ownToken) === 'mod';
+  if (isOwner(ownToken)) mod.owner = true;            // your owner code also gives owner powers
+  mod.helper = myMod.visible;
   if (!temple.visible) return;
   portals.forEach(p => {
     const on = mode === p.id;
@@ -1062,8 +1124,11 @@ function mapEnd() {
     swap('[[12, 19], [-12, 32], [-3, -32], [0, -54], [-31, 0], [31, 0], [0, 89], [0, -88], [0, -131]]',
          '[[33, 24], [0, 40], [-34, -28], [30, -36], [-32, 0], [31, 0], [-32, 38]]');
     swap('Math.hypot(headPos.x + 25.5, headPos.z - 6.5) / 11', 'Math.hypot(headPos.x, headPos.z - 53) / 18');
-    // V27: custom names and the owner tag
-    swap("const myName = 'Monkey '", "let ownToken = '';\nlet myName = 'Monkey '");
+    // V27: custom names, owner and moderators
+    swap("if (!mod.owner && toX > 50)", "if (!mod.owner && !mod.helper && toX > 50)");
+    swap("if (!mod.owner) { announce('OWNER ONLY'); continue; }", "if (!mod.owner && !(mod.helper && stick.kind === 'KICK')) { announce('OWNER ONLY'); continue; }");
+    swap("else if (d.t === 'mode' && SHARED.includes(d.m)) setShared(d.m);", "else if (d.t === 'mode' && SHARED.includes(d.m)) setShared(d.m);\n    else if (d.t === 'kick') modKick(c.peer, d);");
+    swap("const myName = 'Monkey '", "let ownToken = '';\nlet modKick = () => {};\nlet myName = 'Monkey '");
     swap('talk: voice.level, scream: voice.scream };', 'talk: voice.level, scream: voice.scream, own: ownToken };');
     swap("name: /^Monkey \\d\\d$/.test(s.name) ? s.name : 'Monkey',",
          "name: /^([A-Z0-9 ]{1,10}|Monkey \\d\\d)$/.test(s.name) ? s.name : 'Monkey',\n    own: /^[0-9a-f]{64}$/.test(s.own) ? s.own : '',");
