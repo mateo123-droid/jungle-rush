@@ -775,8 +775,11 @@ for (let i = 0; i < 28; i++) {
   if (i % 4 === 0) ball(swamp, 0xff8fc0, x, 0.14, z, 0.13, 0.09, 0.13);
 }
 const falls = zone(0, 55, 60);
-[0xff4040, 0xff9a30, 0xffe040, 0x50e060, 0x40b0ff, 0xa060ff].forEach((c, i) =>
-  falls.add(Object.assign(new THREE.Mesh(new THREE.TorusGeometry(8 - i * 0.28, 0.14, 6, 48, Math.PI), additive(c, 0.35)), { position: V(0, 1, 55) })));
+[0xff4040, 0xff9a30, 0xffe040, 0x50e060, 0x40b0ff, 0xa060ff].forEach((c, i) => {
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(8 - i * 0.28, 0.14, 6, 48, Math.PI), additive(c, 0.35));
+    bow.position.set(0, 1, 55);
+    falls.add(bow);
+  });
 
 // campfire with sparks
 const camp = zone(-6, -7, 40);
